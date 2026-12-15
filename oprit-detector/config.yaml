@@ -1,0 +1,14 @@
+name: Oprit detector (YOLO)
+version: 0.1.0
+slug: oprit_detector
+description: Telt voertuigen in een foto met YOLOv8n (ONNX). Geeft JSON terug op poort 8099.
+arch:
+  - amd64
+  - aarch64
+startup: services
+boot: auto
+init: false
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: Detector-API (POST /detect)
