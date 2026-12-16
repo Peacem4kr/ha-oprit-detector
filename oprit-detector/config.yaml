@@ -1,5 +1,5 @@
 name: Oprit detector (YOLO)
-version: 0.2.2
+version: 0.2.3
 slug: oprit_detector
 description: Telt voertuigen in een foto met YOLO11s (VisDrone, ONNX). Geeft JSON terug op poort 8099.
 arch:
