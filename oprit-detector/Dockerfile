@@ -4,7 +4,7 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir onnxruntime numpy pillow
 
-COPY oprit_detector.py coco80.txt yolov8n.onnx ./
+COPY oprit_detector.py labels.txt yolo11s_visdrone.onnx ./
 
 EXPOSE 8099
 

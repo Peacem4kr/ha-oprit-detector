@@ -1,6 +1,6 @@
 # Oprit detector (YOLO) – Home Assistant add-on
 
-Deze repository bevat de add-on **Oprit detector (YOLO)**. De add-on telt voertuigen in een foto met YOLOv8n en geeft JSON terug op poort 8099.
+Deze repository bevat de add-on **Oprit detector (YOLO)**. De add-on telt voertuigen in een foto met YOLO11s (model getraind op VisDrone: auto's van bovenaf) en geeft JSON terug op poort 8099.
 
 ## Installeren
 

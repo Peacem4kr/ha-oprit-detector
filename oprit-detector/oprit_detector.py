@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Oprit-detector: kleine HTTP-dienst die voertuigen in een foto zoekt met YOLOv8n (ONNX).
+"""Oprit-detector: kleine HTTP-dienst die voertuigen in een foto zoekt met YOLO11s (VisDrone, ONNX).
 
 Gebruik:
     python oprit_detector.py                 # luistert op poort 8099
@@ -28,11 +28,11 @@ from PIL import Image
 
 MODEL_PATH = os.environ.get(
     "OPRIT_MODEL",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "yolov8n.onnx"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "yolo11s_visdrone.onnx"),
 )
 LABELS_PATH = os.environ.get(
     "OPRIT_LABELS",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "coco80.txt"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "labels.txt"),
 )
 HOST = os.environ.get("OPRIT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("OPRIT_PORT", "8099"))
@@ -42,8 +42,8 @@ NMS_IOU = 0.45
 PAD = 114
 
 with open(LABELS_PATH, encoding="utf-8") as _f:
-    COCO = [line.strip() for line in _f if line.strip()]
-assert len(COCO) == 80, f"coco80.txt moet 80 namen hebben, nu {len(COCO)}"
+    LABELS = [line.strip() for line in _f if line.strip()]
+assert LABELS, "labels.txt is leeg"
 
 _session = ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
 _input_name = _session.get_inputs()[0].name
@@ -74,8 +74,8 @@ def _iou(a, b) -> float:
 def detect(data: bytes, min_score: float = MIN_CONF) -> dict:
     t0 = time.time()
     x, w, h, scale, dx, dy = _preprocess(data)
-    out = _session.run(None, {_input_name: x})[0]  # (1, 84, 8400)
-    out = np.squeeze(out, 0).T  # (8400, 84)
+    out = _session.run(None, {_input_name: x})[0]  # (1, 4 + aantal klassen, 8400)
+    out = np.squeeze(out, 0).T  # (8400, 4 + aantal klassen)
     xywh = out[:, :4]
     scores = out[:, 4:]
     cls = scores.argmax(1)
@@ -101,7 +101,7 @@ def detect(data: bytes, min_score: float = MIN_CONF) -> dict:
 
     detections = [
         {
-            "label": COCO[k],
+            "label": LABELS[k],
             "score": round(c, 3),
             "box": [round(v, 1) for v in box],
         }
