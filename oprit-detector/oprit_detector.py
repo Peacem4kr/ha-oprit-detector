@@ -53,7 +53,7 @@ _input_name = _session.get_inputs()[0].name
 def _enhance(img: Image.Image) -> Image.Image:
     """Ontruis en verscherp, zodat een donkere auto in de schaduw beter opvalt."""
     bgr = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
-    den = cv2.fastNlMeansDenoisingColored(bgr, None, 5, 5, 7, 21)
+    den = cv2.fastNlMeansDenoisingColored(bgr, None, 5, 5, 7, 13)
     blur = cv2.GaussianBlur(den, (0, 0), 2)
     sharp = cv2.addWeighted(den, 1.8, blur, -0.8, 0)
     return Image.fromarray(cv2.cvtColor(sharp, cv2.COLOR_BGR2RGB))
