@@ -22,6 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import cv2
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
@@ -37,7 +38,7 @@ LABELS_PATH = os.environ.get(
 HOST = os.environ.get("OPRIT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("OPRIT_PORT", "8099"))
 IMGSZ = 640
-MIN_CONF = 0.15  # lage drempel; de component filtert verder zelf
+MIN_CONF = 0.05  # lage drempel; de component filtert verder zelf
 NMS_IOU = 0.45
 PAD = 114
 
@@ -49,8 +50,17 @@ _session = ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
 _input_name = _session.get_inputs()[0].name
 
 
+def _enhance(img: Image.Image) -> Image.Image:
+    """Ontruis en verscherp, zodat een donkere auto in de schaduw beter opvalt."""
+    bgr = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
+    den = cv2.fastNlMeansDenoisingColored(bgr, None, 5, 5, 7, 21)
+    blur = cv2.GaussianBlur(den, (0, 0), 2)
+    sharp = cv2.addWeighted(den, 1.8, blur, -0.8, 0)
+    return Image.fromarray(cv2.cvtColor(sharp, cv2.COLOR_BGR2RGB))
+
+
 def _preprocess(data: bytes):
-    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img = _enhance(Image.open(io.BytesIO(data)).convert("RGB"))
     w, h = img.size
     scale = min(IMGSZ / w, IMGSZ / h)
     nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
