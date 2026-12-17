@@ -418,6 +418,17 @@ async function saveLabel(empty = false) {
   } catch (e) { setEditorMessage(e.message); }
 }
 
+async function saveAllCar() {
+  if (!editor.name) return;
+  if (!editor.boxes.length) {
+    setEditorMessage("Geen kaders om als car op te slaan. Gebruik 'Leeg opslaan' als er geen voertuig is.");
+    return;
+  }
+  const carClass = Math.max(0, state.classes.indexOf("car"));
+  editor.boxes.forEach((b) => { b[0] = carClass; });
+  await saveLabel(false);
+}
+
 async function deleteCurrentImage() {
   if (!editor.name) return;
   if (!confirm("Deze foto en het label verwijderen?")) return;
@@ -446,6 +457,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("capture").addEventListener("click", captureNow);
   $("modelFile").addEventListener("change", (ev) => uploadModel(ev.target.files[0]));
   $("saveLabel").addEventListener("click", () => saveLabel(false));
+  $("saveAllCar").addEventListener("click", saveAllCar);
   $("saveEmpty").addEventListener("click", () => saveLabel(true));
   $("deleteImage").addEventListener("click", deleteCurrentImage);
   $("closeEditor").addEventListener("click", closeEditor);
