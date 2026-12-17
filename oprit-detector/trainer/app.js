@@ -1,0 +1,399 @@
+/* Oprit trainer: foto's, kaders en labels. */
+const $ = (id) => document.getElementById(id);
+
+let state = { images: [], settings: {}, classes: [] };
+let filter = "all";
+let editor = {
+  name: null,
+  img: null,
+  boxes: [], // [cls, cx, cy, w, h] genormaliseerd
+  selected: -1,
+  drawing: false,
+  start: null,
+  current: null,
+  scale: 1,
+  drawW: 0,
+  drawH: 0,
+};
+let refreshTimer = null;
+
+function setMessage(text, ok = false) {
+  const m = $("message");
+  m.textContent = text || "";
+  m.className = "message" + (ok ? " ok" : "");
+}
+function setEditorMessage(text, ok = false) {
+  const m = $("editorMessage");
+  m.textContent = text || "";
+  m.className = "message" + (ok ? " ok" : "");
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, options);
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = null; }
+  if (!res.ok) throw new Error((data && data.error) || ("Fout " + res.status));
+  return data;
+}
+
+async function loadState(showError = true) {
+  try {
+    state = await api("/trainer/api/state");
+    renderSettings();
+    renderStats();
+    renderGallery();
+  } catch (e) {
+    if (showError) setMessage(e.message);
+  }
+}
+
+function renderSettings() {
+  const s = state.settings || {};
+  if (document.activeElement !== $("camera")) $("camera").value = s.camera_entity || "";
+  if (document.activeElement !== $("interval")) $("interval").value = s.auto_interval || 60;
+  if (document.activeElement !== $("diff")) $("diff").value = s.diff_threshold ?? 6;
+  $("auto").checked = !!s.auto_enabled;
+  $("prelabel").checked = s.prelabel !== false;
+  const info = [];
+  info.push("Model: " + (state.model || "?"));
+  if (state.custom_model) info.push("(eigen model actief)");
+  $("modelInfo").textContent = info.join(" ");
+  if (!state.classes.length) return;
+  const sel = $("classSelect");
+  if (sel.options.length !== state.classes.length) {
+    sel.innerHTML = "";
+    state.classes.forEach((name, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = `${i}: ${name}`;
+      sel.appendChild(o);
+    });
+    sel.value = "3"; // car
+  }
+}
+
+function renderStats() {
+  const labeled = state.labeled || 0;
+  const total = state.total || 0;
+  const parts = [`<strong>${labeled}</strong> gelabeld van <strong>${total}</strong> foto's`];
+  if (state.last_auto_error) parts.push(`<span style="color:var(--danger)">${escapeHtml(state.last_auto_error)}</span>`);
+  $("stats").innerHTML = parts.join("<br>");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function formatDate(ts) {
+  try {
+    return new Date(ts * 1000).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" });
+  } catch (_) { return ""; }
+}
+
+function renderGallery() {
+  const g = $("gallery");
+  g.innerHTML = "";
+  const images = (state.images || []).filter((img) => {
+    if (filter === "labeled") return img.has_label;
+    if (filter === "unlabeled") return !img.has_label;
+    return true;
+  });
+  $("empty").hidden = images.length > 0;
+  for (const img of images) {
+    const card = document.createElement("div");
+    card.className = "thumb";
+    card.innerHTML = `
+      <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
+      <div class="thumb-meta">
+        <span>${formatDate(img.mtime)}</span>
+        <span class="badge ${img.has_label ? "labeled" : (img.has_auto ? "auto" : "none")}">
+          ${img.has_label ? (img.label_count + " kaders") : (img.has_auto ? "voorstel " + img.auto_count : "niet gelabeld")}
+        </span>
+      </div>`;
+    card.addEventListener("click", () => openEditor(img.name));
+    g.appendChild(card);
+  }
+}
+
+async function saveSettings() {
+  try {
+    const data = {
+      camera_entity: $("camera").value.trim(),
+      auto_interval: Number($("interval").value || 60),
+      auto_enabled: $("auto").checked,
+      prelabel: $("prelabel").checked,
+      diff_threshold: Number($("diff").value || 6),
+    };
+    await api("/trainer/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    setMessage("Instellingen opgeslagen.", true);
+    await loadState();
+  } catch (e) { setMessage(e.message); }
+}
+
+async function captureNow() {
+  const btn = $("capture");
+  btn.disabled = true;
+  setMessage("Foto nemen…");
+  try {
+    const res = await api("/trainer/api/capture", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (res.skipped) setMessage("Foto lijkt te veel op de vorige; niets opgeslagen.");
+    else setMessage(`Foto opgeslagen${res.prelabel ? ` met ${res.prelabel} voorstel-kader(s)` : ""}.`, true);
+    await loadState();
+  } catch (e) { setMessage(e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function uploadModel(file) {
+  if (!file) return;
+  setMessage("Model controleren en uploaden…");
+  try {
+    const buf = await file.arrayBuffer();
+    const res = await fetch("/trainer/api/model", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: buf,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("Fout " + res.status));
+    setMessage("Model geüpload en meteen actief.", true);
+    await loadState();
+  } catch (e) { setMessage(e.message); }
+  finally { $("modelFile").value = ""; }
+}
+
+/* ---------- editor ---------- */
+async function openEditor(name) {
+  const item = (state.images || []).find((i) => i.name === name);
+  setEditorMessage("");
+  $("editor").hidden = false;
+  $("editorTitle").textContent = "Foto labelen: " + name;
+  try {
+    const info = await api("/trainer/api/labels/" + encodeURIComponent(name));
+    editor.name = name;
+    editor.boxes = (info.boxes || []).map((b) => [Number(b[0]), Number(b[1]), Number(b[2]), Number(b[3]), Number(b[4])]);
+    editor.selected = -1;
+    if (info.auto) setEditorMessage("Voorstel-kaders van het huidige model. Controleer en pas aan.");
+    const img = new Image();
+    img.onload = () => {
+      editor.img = img;
+      layoutCanvas();
+      draw();
+    };
+    img.onerror = () => setEditorMessage("Foto kon niet geladen worden.");
+    img.src = "/trainer/api/image/" + encodeURIComponent(name) + "?t=" + Date.now();
+  } catch (e) { setEditorMessage(e.message); }
+}
+
+function layoutCanvas() {
+  const img = editor.img;
+  if (!img) return;
+  const maxW = Math.min(1200, window.innerWidth - 90);
+  const maxH = Math.min(window.innerHeight - 210, 720);
+  const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1.5);
+  editor.scale = scale;
+  editor.drawW = Math.round(img.naturalWidth * scale);
+  editor.drawH = Math.round(img.naturalHeight * scale);
+  const canvas = $("canvas");
+  canvas.width = editor.drawW;
+  canvas.height = editor.drawH;
+  canvas.style.width = editor.drawW + "px";
+  canvas.style.height = editor.drawH + "px";
+}
+
+function boxToPx(b, imgW, imgH) {
+  const [, cx, cy, w, h] = b;
+  return [
+    (cx - w / 2) * imgW * editor.scale,
+    (cy - h / 2) * imgH * editor.scale,
+    (cx + w / 2) * imgW * editor.scale,
+    (cy + h / 2) * imgH * editor.scale,
+  ];
+}
+
+function draw() {
+  const canvas = $("canvas");
+  const ctx = canvas.getContext("2d");
+  const img = editor.img;
+  if (!img) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const colors = ["#ff5252", "#ffd740", "#40c4ff", "#69f0ae", "#e040fb", "#ffab40", "#b2ff59", "#18ffff", "#ff4081", "#fff176"];
+  editor.boxes.forEach((b, idx) => {
+    const [x1, y1, x2, y2] = boxToPx(b, img.naturalWidth, img.naturalHeight);
+    const cls = Math.max(0, Math.min(colors.length - 1, Number(b[0]) || 0));
+    const selected = idx === editor.selected;
+    ctx.strokeStyle = selected ? "#ffffff" : colors[cls];
+    ctx.lineWidth = selected ? 4 : 2.5;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    const label = (state.classes[Number(b[0])] || String(b[0]));
+    const text = label + (selected ? "  (Delete = weg)" : "");
+    ctx.font = "600 14px system-ui, sans-serif";
+    const tw = ctx.measureText(text).width + 10;
+    const ty = Math.max(0, y1 - 22);
+    ctx.fillStyle = selected ? "#ffffff" : colors[cls];
+    ctx.fillRect(x1, ty, tw, 22);
+    ctx.fillStyle = "#091018";
+    ctx.fillText(text, x1 + 5, ty + 16);
+  });
+  if (editor.drawing && editor.start && editor.current) {
+    const x1 = Math.min(editor.start.x, editor.current.x);
+    const y1 = Math.min(editor.start.y, editor.current.y);
+    const x2 = Math.max(editor.start.x, editor.current.x);
+    const y2 = Math.max(editor.start.y, editor.current.y);
+    ctx.strokeStyle = "#4da3ff";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.setLineDash([]);
+  }
+}
+
+function eventPoint(ev) {
+  const canvas = $("canvas");
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) * (canvas.width / rect.width),
+    y: (ev.clientY - rect.top) * (canvas.height / rect.height),
+  };
+}
+
+function hitBox(p) {
+  const img = editor.img;
+  for (let i = editor.boxes.length - 1; i >= 0; i--) {
+    const [x1, y1, x2, y2] = boxToPx(editor.boxes[i], img.naturalWidth, img.naturalHeight);
+    if (p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2) return i;
+  }
+  return -1;
+}
+
+function setupCanvasEvents() {
+  const canvas = $("canvas");
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (!editor.img || ev.button !== 0) return;
+    canvas.setPointerCapture(ev.pointerId);
+    const p = eventPoint(ev);
+    const hit = hitBox(p);
+    if (hit >= 0) {
+      editor.selected = hit;
+      editor.drawing = false;
+      draw();
+      return;
+    }
+    editor.selected = -1;
+    editor.drawing = true;
+    editor.start = p;
+    editor.current = p;
+    draw();
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!editor.drawing) return;
+    editor.current = eventPoint(ev);
+    draw();
+  });
+  canvas.addEventListener("pointerup", (ev) => {
+    if (!editor.drawing) return;
+    editor.drawing = false;
+    const p = eventPoint(ev);
+    const canvasRect = canvas.getBoundingClientRect();
+    const dx = Math.abs(p.x - editor.start.x);
+    const dy = Math.abs(p.y - editor.start.y);
+    if (dx * canvasRect.width / canvas.width < 5 || dy * canvasRect.height / canvas.height < 5) {
+      editor.start = null; editor.current = null; draw(); return;
+    }
+    const img = editor.img;
+    const x1 = Math.min(editor.start.x, p.x) / editor.scale / img.naturalWidth;
+    const y1 = Math.min(editor.start.y, p.y) / editor.scale / img.naturalHeight;
+    const x2 = Math.max(editor.start.x, p.x) / editor.scale / img.naturalWidth;
+    const y2 = Math.max(editor.start.y, p.y) / editor.scale / img.naturalHeight;
+    const cx = Math.max(0, Math.min(1, (x1 + x2) / 2));
+    const cy = Math.max(0, Math.min(1, (y1 + y2) / 2));
+    const w = Math.max(0, Math.min(1, x2 - x1));
+    const h = Math.max(0, Math.min(1, y2 - y1));
+    const cls = Number($("classSelect").value || 3);
+    editor.boxes.push([cls, cx, cy, w, h]);
+    editor.selected = editor.boxes.length - 1;
+    editor.start = null; editor.current = null;
+    draw();
+  });
+  window.addEventListener("keydown", (ev) => {
+    if ($("editor").hidden) return;
+    if (ev.key === "Escape") closeEditor();
+    if ((ev.key === "Delete" || ev.key === "Backspace") && editor.selected >= 0) {
+      ev.preventDefault();
+      editor.boxes.splice(editor.selected, 1);
+      editor.selected = -1;
+      draw();
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (!$("editor").hidden && editor.img) { layoutCanvas(); draw(); }
+  });
+}
+
+async function saveLabel(empty = false) {
+  if (!editor.name) return;
+  try {
+    const boxes = empty ? [] : editor.boxes;
+    const res = await api("/trainer/api/labels/" + encodeURIComponent(editor.name), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ boxes }),
+    });
+    setEditorMessage(`Opgeslagen (${res.count} kaders).`, true);
+    await loadState(false);
+    setTimeout(closeEditor, 350);
+  } catch (e) { setEditorMessage(e.message); }
+}
+
+async function deleteCurrentImage() {
+  if (!editor.name) return;
+  if (!confirm("Deze foto en het label verwijderen?")) return;
+  try {
+    await api("/trainer/api/delete/" + encodeURIComponent(editor.name), { method: "POST", body: "{}" });
+    await loadState(false);
+    closeEditor();
+    setMessage("Foto verwijderd.", true);
+  } catch (e) { setEditorMessage(e.message); }
+}
+
+function closeEditor() {
+  $("editor").hidden = true;
+  editor.name = null;
+  editor.img = null;
+  editor.boxes = [];
+  editor.selected = -1;
+  editor.drawing = false;
+}
+
+/* ---------- init ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  $("saveSettings").addEventListener("click", saveSettings);
+  $("capture").addEventListener("click", captureNow);
+  $("modelFile").addEventListener("change", (ev) => uploadModel(ev.target.files[0]));
+  $("saveLabel").addEventListener("click", () => saveLabel(false));
+  $("saveEmpty").addEventListener("click", () => saveLabel(true));
+  $("deleteImage").addEventListener("click", deleteCurrentImage);
+  $("closeEditor").addEventListener("click", closeEditor);
+  $("editor").addEventListener("click", (ev) => { if (ev.target === $("editor")) closeEditor(); });
+  document.querySelectorAll(".filter").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      filter = btn.dataset.filter;
+      renderGallery();
+    });
+  });
+  setupCanvasEvents();
+  loadState();
+  refreshTimer = setInterval(() => {
+    if ($("editor").hidden && !document.hidden) loadState(false);
+  }, 8000);
+});

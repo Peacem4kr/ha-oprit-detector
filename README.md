@@ -14,6 +14,19 @@ Deze repository bevat de add-on **Oprit detector (YOLO)**. De add-on telt voertu
 
 Open `http://<HA-ip>:8099/health`. De detector moet antwoorden.
 
+## Trainer
+
+Open `http://<HA-ip>:8099/trainer/` in de browser. Daar kun je:
+
+- foto's nemen uit een Home Assistant-camera (met de knop of automatisch als het beeld verandert);
+- kaders tekenen rond voertuigen en ze opslaan in YOLO-formaat;
+- foto's zonder voertuigen opslaan als negatief voorbeeld;
+- de gelabelde dataset als zip downloaden;
+- een getraind ONNX-model uploaden; de detector gebruikt het daarna meteen.
+
+Het trainen zelf gebeurt op een pc of in Google Colab met een GPU, niet op de
+Home Assistant-server. De zip bevat een `train_yolo.py` en uitleg.
+
 ## Integratie
 
 De integratie `oprit_detect` staat in `/config/custom_components/oprit_detect`. Voeg hem toe via **Instellingen > Apparaten & diensten > Integratie toevoegen** met detector-URL `http://<HA-ip>:8099`.

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oprit trainer</title>
+<link rel="stylesheet" href="/trainer/static/style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Oprit trainer</h1>
+    <p class="muted">Foto's nemen van de HA-camera, kaders tekenen en een YOLO-dataset exporteren.</p>
+  </div>
+  <div class="stats" id="stats">Laden…</div>
+</header>
+
+<main>
+  <section class="card controls">
+    <div class="row">
+      <label>Camera-entiteit
+        <input id="camera" type="text" placeholder="camera.axis_m3204_00408cc5287b">
+      </label>
+      <label>Interval automatisch (s)
+        <input id="interval" type="number" min="10" max="3600" step="5">
+      </label>
+      <label class="check">
+        <input id="auto" type="checkbox"> Automatisch foto's nemen
+      </label>
+      <label class="check">
+        <input id="prelabel" type="checkbox"> Voorstel-kaders van huidig model
+      </label>
+      <label>Verschil-drempel
+        <input id="diff" type="number" min="0" max="100" step="0.5" title="Alleen automatisch opslaan als het beeld genoeg verandert">
+      </label>
+      <button id="saveSettings" class="primary">Instellingen opslaan</button>
+      <button id="capture">Nu foto nemen</button>
+    </div>
+    <div class="row wrap">
+      <a id="export" class="button" href="/trainer/api/export">Dataset downloaden (.zip)</a>
+      <label class="button file">Model uploaden (.onnx)
+        <input id="modelFile" type="file" accept=".onnx">
+      </label>
+      <span id="modelInfo" class="muted"></span>
+    </div>
+    <p id="message" class="message"></p>
+  </section>
+
+  <section>
+    <div class="gallery-head">
+      <h2>Foto's</h2>
+      <div class="filters">
+        <button data-filter="all" class="filter active">Alle</button>
+        <button data-filter="unlabeled" class="filter">Niet gelabeld</button>
+        <button data-filter="labeled" class="filter">Gelabeld</button>
+      </div>
+    </div>
+    <div id="gallery" class="gallery"></div>
+    <p id="empty" class="muted" hidden>Nog geen foto's. Klik op "Nu foto nemen" of zet automatisch foto's nemen aan.</p>
+  </section>
+</main>
+
+<div id="editor" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="editorTitle">Foto labelen</h2>
+      <div class="toolbar">
+        <label>Klasse
+          <select id="classSelect"></select>
+        </label>
+        <button id="saveLabel" class="primary">Opslaan</button>
+        <button id="saveEmpty" title="Foto zonder voertuigen als negatief voorbeeld opslaan">Leeg opslaan</button>
+        <button id="deleteImage" class="danger">Foto verwijderen</button>
+        <button id="closeEditor">Sluiten</button>
+      </div>
+    </div>
+    <p class="hint">Sleep met de muis om een kader te tekenen. Klik een kader om het te selecteren en druk op Delete om het te verwijderen.</p>
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+    </div>
+    <p id="editorMessage" class="message"></p>
+  </div>
+</div>
+
+<script src="/trainer/static/app.js"></script>
+</body>
+</html>
