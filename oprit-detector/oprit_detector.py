@@ -69,7 +69,8 @@ MODEL_DIR = TRAIN_DIR / "model"
 SETTINGS_FILE = TRAIN_DIR / "settings.json"
 CUSTOM_MODEL = MODEL_DIR / "custom.onnx"
 TRAINER_UI = os.path.join(BASE_DIR, "trainer", "index.html")
-REFERENCE_DIR = Path(BASE_DIR) / "trainer" / "reference"
+SAMPLES_DIR = Path(BASE_DIR) / "trainer" / "samples"
+SAMPLES_MARKER = TRAIN_DIR / ".samples_imported"
 
 DEFAULT_SETTINGS = {
     "camera_entity": "camera.axis_m3204_00408cc5287b",
@@ -551,14 +552,25 @@ def _start_auto_worker() -> None:
     _auto_thread.start()
 
 
-def _list_reference() -> list[dict]:
-    if not REFERENCE_DIR.is_dir():
-        return []
-    out = []
-    for p in sorted(REFERENCE_DIR.iterdir()):
-        if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png"):
-            out.append({"name": p.name, "url": "/trainer/reference/" + quote(p.name)})
-    return out
+def _import_samples_once() -> None:
+    """Zet de meegeleverde voorbeeldfoto's eenmalig in de gewone fotolijst."""
+    if SAMPLES_MARKER.exists() or not SAMPLES_DIR.is_dir():
+        return
+    _ensure_dirs()
+    prelabel = bool(_load_settings().get("prelabel", True))
+    for p in sorted(SAMPLES_DIR.iterdir()):
+        if not p.is_file() or not _valid_name(p.name):
+            continue
+        target = IMAGES_DIR / p.name
+        if target.exists():
+            continue
+        data = p.read_bytes()
+        target.write_bytes(data)
+        if prelabel:
+            boxes = _prelabel_boxes(data)
+            if boxes:
+                _write_boxes(_auto_label_path(p.name), boxes)
+    SAMPLES_MARKER.write_text("ok\n", encoding="utf-8")
 
 
 def _trainer_state() -> dict:
@@ -567,7 +579,6 @@ def _trainer_state() -> dict:
     return {
         "settings": settings,
         "images": images,
-        "reference": _list_reference(),
         "labeled": sum(1 for i in images if i["has_label"]),
         "total": len(images),
         "auto_running": bool(_auto_thread and _auto_thread.is_alive()),
@@ -652,15 +663,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/trainer/static/style.css":
                 self._serve_trainer_file("style.css")
-                return
-            if path.startswith("/trainer/reference/"):
-                name = os.path.basename(unquote(path[len("/trainer/reference/"):]))
-                target = REFERENCE_DIR / name
-                if not name or not target.is_file() or target.parent != REFERENCE_DIR:
-                    self._json(404, {"error": "foto niet gevonden"})
-                    return
-                ctype = "image/png" if target.suffix.lower() == ".png" else "image/jpeg"
-                self._bytes(200, target.read_bytes(), ctype)
                 return
             if path == "/trainer/api/state":
                 self._json(200, _trainer_state())
@@ -821,6 +823,7 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     _ensure_dirs()
     _load_settings()
+    _import_samples_once()
     _start_auto_worker()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Oprit detector luistert op http://{HOST}:{PORT} (model {os.path.basename(_active_model_path())})", flush=True)

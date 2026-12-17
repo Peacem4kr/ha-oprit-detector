@@ -42,7 +42,6 @@ async function loadState(showError = true) {
     renderSettings();
     renderStats();
     renderGallery();
-    renderReference();
   } catch (e) {
     if (showError) setMessage(e.message);
   }
@@ -114,37 +113,6 @@ function renderGallery() {
     card.addEventListener("click", () => openEditor(img.name));
     g.appendChild(card);
   }
-}
-
-function formatRefName(name) {
-  return String(name).replace(/\.(jpe?g|png)$/i, "").replace(/_/g, " - ");
-}
-
-function renderReference() {
-  const g = $("referenceGallery");
-  if (!g) return;
-  g.innerHTML = "";
-  for (const img of state.reference || []) {
-    const card = document.createElement("div");
-    card.className = "thumb";
-    card.innerHTML = `
-      <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
-      <div class="thumb-meta"><span>${escapeHtml(formatRefName(img.name))}</span></div>`;
-    card.addEventListener("click", () => openReference(img));
-    g.appendChild(card);
-  }
-}
-
-function openReference(img) {
-  $("refTitle").textContent = formatRefName(img.name);
-  $("refImage").src = img.url;
-  $("refImage").alt = img.name;
-  $("refModal").hidden = false;
-}
-
-function closeReference() {
-  $("refModal").hidden = true;
-  $("refImage").removeAttribute("src");
 }
 
 async function saveSettings() {
@@ -420,7 +388,6 @@ function setupCanvasEvents() {
     renderBoxList();
   });
   window.addEventListener("keydown", (ev) => {
-    if (!$("refModal").hidden && ev.key === "Escape") { closeReference(); return; }
     if ($("editor").hidden) return;
     if (ev.key === "Escape") closeEditor();
     if ((ev.key === "Delete" || ev.key === "Backspace") && editor.selected >= 0) {
@@ -494,8 +461,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("saveEmpty").addEventListener("click", () => saveLabel(true));
   $("deleteImage").addEventListener("click", deleteCurrentImage);
   $("closeEditor").addEventListener("click", closeEditor);
-  $("closeRef").addEventListener("click", closeReference);
-  $("refModal").addEventListener("click", (ev) => { if (ev.target === $("refModal")) closeReference(); });
   $("editor").addEventListener("click", (ev) => { if (ev.target === $("editor")) closeEditor(); });
   $("classSelect").addEventListener("change", () => {
     if (!$("editor").hidden && editor.selected >= 0 && editor.boxes[editor.selected]) {
