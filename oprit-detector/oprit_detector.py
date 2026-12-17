@@ -164,18 +164,9 @@ def _use_model(path: str) -> None:
 
 
 # ---------- beeldbewerking ----------
-def _enhance(img: Image.Image) -> Image.Image:
-    """Maak het beeld iets donkerder (tegen felle zon) en ontruis/verscherp licht."""
-    lut = np.array([((i / 255.0) ** 1.4) * 255 for i in range(256)]).astype("uint8")
-    bgr = cv2.LUT(cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR), lut)
-    den = cv2.bilateralFilter(bgr, 9, 50, 50)
-    blur = cv2.GaussianBlur(den, (0, 0), 2)
-    sharp = cv2.addWeighted(den, 1.8, blur, -0.8, 0)
-    return Image.fromarray(cv2.cvtColor(sharp, cv2.COLOR_BGR2RGB))
-
-
 def _preprocess(data: bytes):
-    img = _enhance(Image.open(io.BytesIO(data)).convert("RGB"))
+    """Gebruik het camerabeeld ongewijzigd: alleen schalen en letterboxen."""
+    img = Image.open(io.BytesIO(data)).convert("RGB")
     w, h = img.size
     scale = min(IMGSZ / w, IMGSZ / h)
     nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
