@@ -58,6 +58,14 @@
     <div id="gallery" class="gallery"></div>
     <p id="empty" class="muted" hidden>Nog geen foto's. Klik op "Nu foto nemen" of zet automatisch foto's nemen aan.</p>
   </section>
+
+  <section class="ref-section">
+    <div class="gallery-head">
+      <h2>Referentiefoto's</h2>
+      <p class="muted">Vaste voorbeelden (alleen bekijken, niet in de dataset). Klik op een foto om hem groot te zien.</p>
+    </div>
+    <div id="referenceGallery" class="gallery"></div>
+  </section>
 </main>
 
 <div id="editor" class="modal" hidden>
@@ -84,6 +92,16 @@
       <div id="boxList" class="box-list"></div>
     </div>
     <p id="editorMessage" class="message"></p>
+  </div>
+</div>
+
+<div id="refModal" class="modal" hidden>
+  <div class="modal-box ref-box">
+    <div class="modal-head">
+      <h2 id="refTitle">Referentiefoto</h2>
+      <button id="closeRef">Sluiten</button>
+    </div>
+    <img id="refImage" class="ref-image" alt="">
   </div>
 </div>
 

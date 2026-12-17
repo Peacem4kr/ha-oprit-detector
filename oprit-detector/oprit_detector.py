@@ -69,6 +69,7 @@ MODEL_DIR = TRAIN_DIR / "model"
 SETTINGS_FILE = TRAIN_DIR / "settings.json"
 CUSTOM_MODEL = MODEL_DIR / "custom.onnx"
 TRAINER_UI = os.path.join(BASE_DIR, "trainer", "index.html")
+REFERENCE_DIR = Path(BASE_DIR) / "trainer" / "reference"
 
 DEFAULT_SETTINGS = {
     "camera_entity": "camera.axis_m3204_00408cc5287b",
@@ -550,12 +551,23 @@ def _start_auto_worker() -> None:
     _auto_thread.start()
 
 
+def _list_reference() -> list[dict]:
+    if not REFERENCE_DIR.is_dir():
+        return []
+    out = []
+    for p in sorted(REFERENCE_DIR.iterdir()):
+        if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png"):
+            out.append({"name": p.name, "url": "/trainer/reference/" + quote(p.name)})
+    return out
+
+
 def _trainer_state() -> dict:
     settings = _load_settings()
     images = _list_images()
     return {
         "settings": settings,
         "images": images,
+        "reference": _list_reference(),
         "labeled": sum(1 for i in images if i["has_label"]),
         "total": len(images),
         "auto_running": bool(_auto_thread and _auto_thread.is_alive()),
@@ -640,6 +652,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/trainer/static/style.css":
                 self._serve_trainer_file("style.css")
+                return
+            if path.startswith("/trainer/reference/"):
+                name = os.path.basename(unquote(path[len("/trainer/reference/"):]))
+                target = REFERENCE_DIR / name
+                if not name or not target.is_file() or target.parent != REFERENCE_DIR:
+                    self._json(404, {"error": "foto niet gevonden"})
+                    return
+                ctype = "image/png" if target.suffix.lower() == ".png" else "image/jpeg"
+                self._bytes(200, target.read_bytes(), ctype)
                 return
             if path == "/trainer/api/state":
                 self._json(200, _trainer_state())

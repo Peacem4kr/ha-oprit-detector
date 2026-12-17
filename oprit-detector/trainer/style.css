@@ -140,3 +140,7 @@ canvas { max-width: 100%; height: auto; display: block; cursor: crosshair; touch
 .box-row button { padding: 5px 8px; font-size: 0.8rem; }
 .box-row select { padding: 5px 7px; font-size: 0.8rem; min-width: 95px; }
 .box-row .box-delete { background: #5a2424; border-color: #7b3030; }
+.ref-section { margin-top: 30px; }
+.ref-box { align-items: center; }
+.ref-image { max-width: 100%; max-height: 78vh; border-radius: 8px; display: block; background: #000; }
+.ref-section .thumb-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
