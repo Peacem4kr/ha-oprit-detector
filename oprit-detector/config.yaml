@@ -1,5 +1,5 @@
 name: Oprit detector (YOLO)
-version: 0.3.0
+version: 0.3.1
 slug: oprit_detector
 description: Telt voertuigen in een foto met YOLO11s (VisDrone, ONNX). Geeft JSON terug op poort 8099. Bevat ook een trainer om foto's te verzamelen, te labelen en een dataset te exporteren.
 arch:
@@ -9,6 +9,7 @@ startup: services
 boot: auto
 init: false
 homeassistant_api: true
+webui: "http://[HOST]:[PORT:8099]/trainer/"
 ports:
   8099/tcp: 8099
 ports_description:
