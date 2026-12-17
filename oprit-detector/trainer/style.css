@@ -133,3 +133,10 @@ label.file input { display: none; }
 .hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .canvas-wrap { display: flex; justify-content: center; background: #000; border-radius: 8px; overflow: hidden; }
 canvas { max-width: 100%; height: auto; display: block; cursor: crosshair; touch-action: none; }
+.box-manager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.box-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.box-row { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: #0d131a; }
+.box-row.selected { border-color: var(--accent); }
+.box-row button { padding: 5px 8px; font-size: 0.8rem; }
+.box-row select { padding: 5px 7px; font-size: 0.8rem; min-width: 95px; }
+.box-row .box-delete { background: #5a2424; border-color: #7b3030; }

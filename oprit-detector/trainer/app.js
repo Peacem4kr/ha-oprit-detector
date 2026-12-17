@@ -186,6 +186,7 @@ async function openEditor(name) {
       editor.img = img;
       layoutCanvas();
       draw();
+      renderBoxList();
     };
     img.onerror = () => setEditorMessage("Foto kon niet geladen worden.");
     img.src = "/trainer/api/image/" + encodeURIComponent(name) + "?t=" + Date.now();
@@ -216,6 +217,66 @@ function boxToPx(b, imgW, imgH) {
     (cx + w / 2) * imgW * editor.scale,
     (cy + h / 2) * imgH * editor.scale,
   ];
+}
+
+function renderBoxList() {
+  const wrap = $("boxList");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  if (!editor.boxes.length) {
+    wrap.innerHTML = '<span class="muted">Geen kaders.</span>';
+    return;
+  }
+  editor.boxes.forEach((b, idx) => {
+    const row = document.createElement("div");
+    row.className = "box-row" + (idx === editor.selected ? " selected" : "");
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.textContent = "Kader " + (idx + 1);
+    pick.title = "Klik om dit kader te selecteren";
+    pick.addEventListener("click", () => {
+      editor.selected = idx;
+      syncClassSelect();
+      draw();
+      renderBoxList();
+    });
+    const sel = document.createElement("select");
+    state.classes.forEach((name, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = `${i}: ${name}`;
+      sel.appendChild(o);
+    });
+    sel.value = String(Math.max(0, Math.min(state.classes.length - 1, Number(b[0]) || 0)));
+    sel.addEventListener("change", () => {
+      editor.boxes[idx][0] = Number(sel.value);
+      editor.selected = idx;
+      syncClassSelect();
+      draw();
+      renderBoxList();
+    });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "box-delete";
+    del.textContent = "Verwijder";
+    del.addEventListener("click", () => {
+      editor.boxes.splice(idx, 1);
+      editor.selected = -1;
+      draw();
+      renderBoxList();
+    });
+    row.appendChild(pick);
+    row.appendChild(sel);
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+}
+
+function syncClassSelect() {
+  if (editor.selected >= 0 && editor.boxes[editor.selected]) {
+    const cls = Number(editor.boxes[editor.selected][0]);
+    if (!Number.isNaN(cls)) $("classSelect").value = String(cls);
+  }
 }
 
 function draw() {
@@ -284,7 +345,9 @@ function setupCanvasEvents() {
     if (hit >= 0) {
       editor.selected = hit;
       editor.drawing = false;
+      syncClassSelect();
       draw();
+      renderBoxList();
       return;
     }
     editor.selected = -1;
@@ -322,6 +385,7 @@ function setupCanvasEvents() {
     editor.selected = editor.boxes.length - 1;
     editor.start = null; editor.current = null;
     draw();
+    renderBoxList();
   });
   window.addEventListener("keydown", (ev) => {
     if ($("editor").hidden) return;
@@ -331,6 +395,7 @@ function setupCanvasEvents() {
       editor.boxes.splice(editor.selected, 1);
       editor.selected = -1;
       draw();
+      renderBoxList();
     }
   });
   window.addEventListener("resize", () => {
@@ -371,6 +436,8 @@ function closeEditor() {
   editor.boxes = [];
   editor.selected = -1;
   editor.drawing = false;
+  const list = $("boxList");
+  if (list) list.innerHTML = "";
 }
 
 /* ---------- init ---------- */
@@ -383,6 +450,13 @@ document.addEventListener("DOMContentLoaded", () => {
   $("deleteImage").addEventListener("click", deleteCurrentImage);
   $("closeEditor").addEventListener("click", closeEditor);
   $("editor").addEventListener("click", (ev) => { if (ev.target === $("editor")) closeEditor(); });
+  $("classSelect").addEventListener("change", () => {
+    if (!$("editor").hidden && editor.selected >= 0 && editor.boxes[editor.selected]) {
+      editor.boxes[editor.selected][0] = Number($("classSelect").value);
+      draw();
+      renderBoxList();
+    }
+  });
   document.querySelectorAll(".filter").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".filter").forEach((b) => b.classList.remove("active"));
