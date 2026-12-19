@@ -12,6 +12,10 @@ except ImportError:  # los testen buiten Home Assistant
 
 Point = tuple[float, float]
 
+# Een kader dat voor meer dan dit deel in een zekerder kader ligt, is dezelfde
+# auto nog eens (dubbel kader) en telt niet mee.
+OVERLAP_DUBBEL = 0.7
+
 
 def parse_zone(text: str) -> list[Point]:
     """Lees 'x,y x,y ...' als een lijst punten. Fout bij minder dan 3 punten."""
@@ -43,6 +47,25 @@ def _scale(poly: list[Point], sx: float, sy: float) -> list[Point]:
     return [(x * sx, y * sy) for x, y in poly]
 
 
+def _overlap(a: list[float], b: list[float]) -> float:
+    """Welk deel van het kleinste kader ligt in het andere kader (0 tot 1)."""
+    iw = min(a[2], b[2]) - max(a[0], b[0])
+    ih = min(a[3], b[3]) - max(a[1], b[1])
+    if iw <= 0 or ih <= 0:
+        return 0.0
+    kleinste = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return iw * ih / kleinste if kleinste > 0 else 0.0
+
+
+def zonder_dubbels(dets: list[tuple[float, list[float], dict]]) -> list[tuple[float, list[float], dict]]:
+    """Houd per auto alleen het zekerste kader over."""
+    gehouden: list[tuple[float, list[float], dict]] = []
+    for item in sorted(dets, key=lambda d: d[0], reverse=True):
+        if all(_overlap(item[1], k[1]) <= OVERLAP_DUBBEL for k in gehouden):
+            gehouden.append(item)
+    return gehouden
+
+
 def count_vehicles(
     detections: list[dict],
     zone: list[Point] | None,
@@ -51,12 +74,15 @@ def count_vehicles(
     width: int | None = None,
     height: int | None = None,
 ) -> tuple[int, list[dict]]:
-    """Tel voertuigen waarvan het midden in de zone valt en niet in de uitsluitzone."""
+    """Tel voertuigen waarvan het midden in de zone valt en niet in de uitsluitzone.
+
+    Twee kaders rond dezelfde auto tellen maar één keer.
+    """
     sx = (width or REF_WIDTH) / REF_WIDTH
     sy = (height or REF_HEIGHT) / REF_HEIGHT
     zone_s = _scale(zone, sx, sy) if zone else None
     excl_s = _scale(exclude, sx, sy) if exclude else None
-    found: list[dict] = []
+    kandidaten: list[tuple[float, list[float], dict]] = []
     for det in detections or []:
         if str(det.get("label", "")).lower() not in VEHICLE_LABELS:
             continue
@@ -72,5 +98,7 @@ def count_vehicles(
             continue
         if excl_s and point_in_poly(cx, cy, excl_s):
             continue
-        found.append(det)
+        kandidaten.append((score, [x1, y1, x2, y2], det))
+    # Pas na de zones: een auto op straat mag een auto op de oprit niet wegfilteren.
+    found = [det for _s, _b, det in zonder_dubbels(kandidaten)]
     return len(found), found
