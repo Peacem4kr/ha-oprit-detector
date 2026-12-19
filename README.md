@@ -24,6 +24,13 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 - Een hoger of lager aantal telt pas als 2 scans na elkaar het zeggen. Bij een bevestigde stijging volgt het event `oprit_detect_auto_aangekomen`.
 - Elke 5 minuten een controlescan als vangnet. Tellogica testen: `python tests/test_teller.py`.
 
+## Logboek (valse meldingen meten)
+
+- Werkt altijd, ook als de automation uit staat: elke melding wordt bijgehouden alsof de automation aan stond.
+- Elke melding en elke **tegengehouden melding** (stijging die de tweede scan niet bevestigde) komt in `/config/oprit_detect_logboek/logboek.csv` (tijd, van→naar, bron, scores), met een foto in `fotos/` met kaders rond de getelde auto's.
+- Tellers in HA: **Oprit Meldingen** en **Oprit Tegengehouden meldingen** (totaal; per dag in de attributen).
+- Daarna de foto's nakijken: echte aankomst of vals? Test: `python tests/test_logboek.py`.
+
 ## Trainer (model bijtrainen)
 
 Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden.

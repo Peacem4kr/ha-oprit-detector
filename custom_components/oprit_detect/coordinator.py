@@ -47,6 +47,7 @@ from .const import (
     IMAGE_TIMEOUT,
     RISE_CONFIRM_DELAY,
 )
+from .logboek import MELDING, TEGENGEHOUDEN, Logboek
 from .teller import UP, Teller
 from .zones import count_vehicles, parse_zone
 
@@ -67,6 +68,9 @@ class OpritHub:
         self._last_motion_mono = 0.0
         self._unsubs: list[Callable[[], None]] = []
         self.teller = Teller()
+        self.logboek = Logboek(hass.config.path("oprit_detect_logboek"))
+        # De scan die een stijging zag die nog bevestigd moet worden.
+        self._rise: dict[str, Any] | None = None
 
         self.count: int | None = None
         self.last_scan: datetime | None = None
@@ -100,6 +104,7 @@ class OpritHub:
 
     def set_reference(self, value: int | None) -> None:
         self._cancel_confirm()
+        self._rise = None
         self.teller.set_reference(int(value) if value is not None else None)
         self._notify()
 
@@ -124,6 +129,9 @@ class OpritHub:
     # ---------- start en stop ----------
     @callback
     def start(self) -> None:
+        self.entry.async_create_background_task(
+            self.hass, self._async_load_logboek(), "oprit_detect_logboek_laden"
+        )
         motion = self.cfg.get(CONF_MOTION_ENTITY)
         if motion:
             self._unsubs.append(
@@ -146,6 +154,31 @@ class OpritHub:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+
+    # ---------- logboek ----------
+    async def _async_load_logboek(self) -> None:
+        try:
+            await self.hass.async_add_executor_job(self.logboek.laad)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Oprit: logboek kon niet gelezen worden")
+        self._notify()
+
+    async def _async_log(self, soort: str, data: dict[str, Any]) -> None:
+        try:
+            await self.hass.async_add_executor_job(
+                lambda: self.logboek.schrijf(
+                    soort,
+                    data["tijd"],
+                    data["van"],
+                    data["naar"],
+                    data["bron"],
+                    data["found"],
+                    data["image"],
+                )
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Oprit: schrijven in logboek mislukt")
+        self._notify()
 
     # ---------- bevestigingsscan buiten een reeks ----------
     def _cancel_confirm(self) -> None:
@@ -261,6 +294,7 @@ class OpritHub:
                 result.get("width"),
                 result.get("height"),
             )
+            pending_before = self.teller.pending
             uitkomst = self.teller.update(count)
             self.count = count
             self.last_found = found
@@ -277,6 +311,26 @@ class OpritHub:
             elif not uitkomst.bevestigen:
                 self._cancel_confirm()
 
+            # Logboek: een stijging die niet bevestigd werd, telt als tegengehouden.
+            rise = self._rise
+            self._rise = None
+            if uitkomst.bevestigen and uitkomst.richting == UP:
+                self._rise = {
+                    "tijd": self.last_scan,
+                    "van": uitkomst.vorige,
+                    "naar": count,
+                    "bron": source,
+                    "found": list(found),
+                    "image": image,
+                }
+            elif (
+                notify
+                and pending_before == UP
+                and rise is not None
+                and not uitkomst.aankomst
+            ):
+                self.hass.async_create_task(self._async_log(TEGENGEHOUDEN, rise))
+
             if notify and uitkomst.aankomst:
                 self.hass.bus.async_fire(
                     EVENT_ARRIVED,
@@ -287,6 +341,19 @@ class OpritHub:
                         "source": source,
                         "found": found,
                     },
+                )
+                self.hass.async_create_task(
+                    self._async_log(
+                        MELDING,
+                        {
+                            "tijd": self.last_scan,
+                            "van": uitkomst.vorige,
+                            "naar": count,
+                            "bron": source,
+                            "found": list(found),
+                            "image": image,
+                        },
+                    )
                 )
             self._notify()
             return {
