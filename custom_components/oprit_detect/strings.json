@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Oprit detectie (YOLO)",
+        "description": "Count vehicles on the driveway with a small YOLO detector. The detector runs as a separate service (see README).",
+        "data": {
+          "name": "Name",
+          "detector_url": "Detector URL",
+          "camera_entity": "Camera entity",
+          "motion_entity": "Motion sensor",
+          "delay_seconds": "Wait after motion (s)",
+          "min_score": "Minimum score",
+          "auto_reference": "Refresh reference automatically",
+          "reference_interval": "Reference interval (min)",
+          "reference_idle_minutes": "Required quiet time (min)"
+        },
+        "data_description": {
+          "name": "Name of this driveway.",
+          "detector_url": "Address of the detector service, for example http://192.168.1.249:8099.",
+          "camera_entity": "Home Assistant camera entity. Used for a snapshot on every scan.",
+          "motion_entity": "Binary sensor that starts a scan when it turns on.",
+          "delay_seconds": "Seconds to wait after motion before the photo is taken.",
+          "min_score": "Detections below this score are ignored (0.05 works in bright sun and shadow).",
+          "auto_reference": "Do an extra scan every interval and update the reference.",
+          "reference_interval": "Minutes between automatic reference scans.",
+          "reference_idle_minutes": "Minutes without motion before the extra scan runs. 0 = always scan on the interval."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the detector. Is the service running?",
+      "invalid_zone": "The zone is not valid. Use at least 3 points as x,y x,y ..."
+    },
+    "abort": {
+      "already_configured": "Oprit detectie is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Oprit detectie: settings",
+        "description": "**Zone editor:** [Open Oprit zones](/oprit-zones)  \n**Trainer:** [Open Oprit trainer](http://192.168.1.34:8099/trainer/)",
+        "data": {
+          "name": "Name",
+          "detector_url": "Detector URL",
+          "camera_entity": "Camera entity",
+          "motion_entity": "Motion sensor",
+          "delay_seconds": "Wait after motion (s)",
+          "min_score": "Minimum score",
+          "auto_reference": "Refresh reference automatically",
+          "reference_interval": "Reference interval (min)",
+          "reference_idle_minutes": "Required quiet time (min)"
+        },
+        "data_description": {
+          "name": "Name of this driveway.",
+          "detector_url": "Address of the detector service.",
+          "camera_entity": "Home Assistant camera entity.",
+          "motion_entity": "Binary sensor that starts a scan.",
+          "delay_seconds": "Seconds to wait after motion.",
+          "min_score": "Detections below this score are ignored (0.05 works in bright sun and shadow).",
+          "auto_reference": "Do an extra scan every interval and update the reference.",
+          "reference_interval": "Minutes between automatic reference scans.",
+          "reference_idle_minutes": "Minutes without motion before the scan. 0 = always scan on the interval."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the detector. Is the service running?",
+      "invalid_zone": "The zone is not valid. Use at least 3 points as x,y x,y ..."
+    }
+  }
+}

@@ -1,0 +1,43 @@
+"""Constanten voor de Oprit-detectie integratie."""
+
+DOMAIN = "oprit_detect"
+PLATFORMS = ["sensor", "button", "number", "camera"]
+# Gebeurtenis bij een extra auto (aantal hoger dan de referentie).
+EVENT_ARRIVED = "oprit_detect_auto_aangekomen"
+
+CONF_NAME = "name"
+CONF_DETECTOR_URL = "detector_url"
+CONF_CAMERA_ENTITY = "camera_entity"
+CONF_MOTION_ENTITY = "motion_entity"
+CONF_DELAY = "delay_seconds"
+CONF_MIN_SCORE = "min_score"
+CONF_ZONE = "zone"
+CONF_EXCLUDE = "exclude_zone"
+CONF_AUTO_REFERENCE = "auto_reference"
+CONF_REFERENCE_INTERVAL = "reference_interval"
+CONF_REFERENCE_IDLE = "reference_idle_minutes"
+
+DEFAULT_NAME = "Oprit"
+DEFAULT_DETECTOR_URL = "http://192.168.1.34:8099"
+DEFAULT_DELAY = 10
+DEFAULT_MIN_SCORE = 0.05
+# Zone in pixels van een foto van 1280x800. Andere maten worden omgerekend.
+# Hele oprit, inclusief de parkeerplek linksonder.
+DEFAULT_ZONE = "0,285 250,255 500,225 700,205 980,200 1050,800 0,800"
+# De straat telt niet mee.
+DEFAULT_EXCLUDE = (
+    "0,175 200,150 400,128 600,108 850,90 980,0 1280,0 1280,235 "
+    "980,200 700,205 500,225 250,255 0,285"
+)
+DEFAULT_REFERENCE_INTERVAL = 5
+DEFAULT_REFERENCE_IDLE = 0
+
+REF_WIDTH = 1280
+REF_HEIGHT = 800
+VEHICLE_LABELS = ("car", "van", "truck", "bus", "motor", "motorcycle")
+# De detector krijgt een lage drempel en filtert niet zelf op de ingestelde waarde.
+DETECTOR_MIN_SCORE = 0.05
+DETECTOR_TIMEOUT = 30
+IMAGE_TIMEOUT = 15
+# Wacht seconden voor een tweede controle voor de referentie mag dalen.
+DROP_CONFIRM_DELAY = 5

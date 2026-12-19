@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Oprit detectie (YOLO)",
+        "description": "Telt voertuigen op de oprit met een klein YOLO-model. De detector draait als aparte dienst (zie README).",
+        "data": {
+          "name": "Naam",
+          "detector_url": "Detector-URL",
+          "camera_entity": "Camera-entiteit",
+          "motion_entity": "Bewegingssensor",
+          "delay_seconds": "Wachten na beweging (s)",
+          "min_score": "Minimale score",
+          "auto_reference": "Referentie automatisch verversen",
+          "reference_interval": "Interval referentie (min)",
+          "reference_idle_minutes": "Vereiste rusttijd (min)"
+        },
+        "data_description": {
+          "name": "Naam van deze oprit.",
+          "detector_url": "Adres van de detectiedienst, bijvoorbeeld http://192.168.1.249:8099.",
+          "camera_entity": "Camera-entiteit van Home Assistant. Maakt bij elke scan een snapshot.",
+          "motion_entity": "Binaire sensor die een scan start als hij aan gaat.",
+          "delay_seconds": "Seconden wachten na beweging voor de foto.",
+          "min_score": "Detecties onder deze score tellen niet mee (0,05 werkt in fel licht en schaduw).",
+          "auto_reference": "Doe elk interval een extra scan en werk de referentie bij.",
+          "reference_interval": "Minuten tussen automatische referentiescans.",
+          "reference_idle_minutes": "Minuten zonder beweging voor de extra scan loopt. 0 = altijd scannen op het interval."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan de detector niet bereiken. Draait de dienst?",
+      "invalid_zone": "De zone is ongeldig. Gebruik minstens 3 punten als x,y x,y ..."
+    },
+    "abort": {
+      "already_configured": "Oprit detectie is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Oprit detectie: instellingen",
+        "description": "**Zone-editor:** [Oprit zones openen](/oprit-zones)  \n**Trainer:** [Oprit trainer openen](http://192.168.1.34:8099/trainer/)",
+        "data": {
+          "name": "Naam",
+          "detector_url": "Detector-URL",
+          "camera_entity": "Camera-entiteit",
+          "motion_entity": "Bewegingssensor",
+          "delay_seconds": "Wachten na beweging (s)",
+          "min_score": "Minimale score",
+          "auto_reference": "Referentie automatisch verversen",
+          "reference_interval": "Interval referentie (min)",
+          "reference_idle_minutes": "Vereiste rusttijd (min)"
+        },
+        "data_description": {
+          "name": "Naam van deze oprit.",
+          "detector_url": "Adres van de detectiedienst.",
+          "camera_entity": "Camera-entiteit van Home Assistant.",
+          "motion_entity": "Binaire sensor die een scan start.",
+          "delay_seconds": "Seconden wachten na beweging.",
+          "min_score": "Detecties onder deze score tellen niet mee (0,05 werkt in fel licht en schaduw).",
+          "auto_reference": "Doe elk interval een extra scan en werk de referentie bij.",
+          "reference_interval": "Minuten tussen automatische referentiescans.",
+          "reference_idle_minutes": "Minuten zonder beweging voor de scan. 0 = altijd scannen op het interval."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan de detector niet bereiken. Draait de dienst?",
+      "invalid_zone": "De zone is ongeldig. Gebruik minstens 3 punten als x,y x,y ..."
+    }
+  }
+}

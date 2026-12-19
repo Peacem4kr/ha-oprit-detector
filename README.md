@@ -1,32 +1,27 @@
-# Oprit detector (YOLO) – Home Assistant add-on
+# Oprit detector (YOLO) – Home Assistant
 
-Deze repository bevat de add-on **Oprit detector (YOLO)**. De add-on telt voertuigen in een foto met YOLO11s (model getraind op VisDrone: auto's van bovenaf) en geeft JSON terug op poort 8099.
+Weet wanneer er een (extra) auto de oprit oprijdt, met de Axis-camera en een eigen herkenningsmodel.
+Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via het kaartje "bezoek verwacht").
+
+## Onderdelen
+
+| Map | Wat | Waar in Home Assistant |
+|---|---|---|
+| `oprit-detector/` | Add-on: zoekt voertuigen in een foto (YOLO, poort 8099) + trainer | Add-on store (deze repo als repository toevoegen) |
+| `custom_components/oprit_detect/` | Integratie: scant bij beweging, telt auto's in de opritzone, stuurt `oprit_detect_auto_aangekomen` | `/config/custom_components/oprit_detect/` |
+| `www/oprit-zones-panel.js` | Paneel om de opritzone en straatzone te tekenen (`/oprit-zones`) | `/config/www/oprit-zones-panel.js` |
 
 ## Installeren
 
-1. Open in Home Assistant **Instellingen > Add-ons > Add-on store**.
-2. Klik rechtsboven op de drie puntjes en kies **Repositories**.
-3. Vul de URL van deze repository in.
-4. Klik op **Toevoegen** en sluit het venster.
-5. De add-on **Oprit detector (YOLO)** staat nu in de store. Installeer en start hem.
+1. **Add-on:** Instellingen > Add-ons > Add-on store > drie puntjes > Repositories > URL van deze repo. Installeer en start **Oprit detector (YOLO)**. Controle: `http://<HA-ip>:8099/health`.
+2. **Integratie:** kopieer `custom_components/oprit_detect` en `www/oprit-zones-panel.js` naar `/config` (bv. via Samba), herstart HA, voeg **Oprit detectie** toe met detector-URL `http://<HA-ip>:8099`.
 
-## Controleren
+## Hoe het telt
 
-Open `http://<HA-ip>:8099/health`. De detector moet antwoorden.
+Bij beweging (Axis-bewegingssensor) neemt de integratie na enkele seconden een foto en telt de voertuigen in de opritzone (de straat telt niet mee).
+Is het aantal hoger dan voorheen, dan volgt het event `oprit_detect_auto_aangekomen`. Een daling telt pas na een tweede controle.
 
-## Trainer
+## Trainer (model bijtrainen)
 
-Open `http://<HA-ip>:8099/trainer/` in de browser. Daar kun je:
-
-- foto's nemen uit een Home Assistant-camera (met de knop of automatisch als het beeld verandert);
-- kaders tekenen rond voertuigen en ze opslaan in YOLO-formaat;
-- foto's zonder voertuigen opslaan als negatief voorbeeld;
-- de gelabelde dataset als zip downloaden;
-- een getraind ONNX-model uploaden; de detector gebruikt het daarna meteen.
-
-Het trainen zelf gebeurt op een pc of in Google Colab met een GPU, niet op de
-Home Assistant-server. De zip bevat een `train_yolo.py` en uitleg.
-
-## Integratie
-
-De integratie `oprit_detect` staat in `/config/custom_components/oprit_detect`. Voeg hem toe via **Instellingen > Apparaten & diensten > Integratie toevoegen** met detector-URL `http://<HA-ip>:8099`.
+Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden.
+Duid alleen auto's aan. Trainen gebeurt op een pc of in Google Colab, niet op HA; de zip bevat `train_yolo.py`.

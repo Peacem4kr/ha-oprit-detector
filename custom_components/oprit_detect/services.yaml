@@ -1,0 +1,17 @@
+set_zones:
+  name: Zones instellen
+  description: Stelt de telzone (oprit) en de uitsluitzone (straat) in.
+  fields:
+    zone:
+      name: Telzone
+      description: Punten van de oprit, als x,y x,y ... (foto 1280x800).
+      example: 0,285 250,255 500,225 700,205 980,200 1050,800 0,800
+      selector:
+        text:
+          multiline: true
+    exclude_zone:
+      name: Uitsluitzone
+      description: Punten van de straat, als x,y x,y ... Leeg is geen uitsluitzone.
+      selector:
+        text:
+          multiline: true
