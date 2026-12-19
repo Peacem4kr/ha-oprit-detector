@@ -2,6 +2,7 @@
 
 - Eerst alles in HA test (192.168.1.34) laten werken, pas daarna naar PROD.
 - Deze repo is openbaar (nodig voor de add-on store): geen tokens, wachtwoorden of persoonlijke gegevens erin.
-- Integratie bijwerken in HA test: kopieer `custom_components/oprit_detect` naar `\\192.168.1.34\config\custom_components\` en herlaad de integratie.
-- Probleem: eigen grijze en zwarte auto worden soms gemist (camera achter glas, weerkaatsing 's nachts). Oplossing: model bijtrainen met de trainer en de teller stabieler maken.
+- Integratie bijwerken in HA test: kopieer `custom_components/oprit_detect` naar `\\192.168.1.34\config\custom_components\` en herstart HA (herladen laadt geen nieuwe Python-code).
+- Eigen grijze en zwarte auto werden gemist (camera achter glas, weerkaatsing 's nachts). Aanpak: model bijtrainen (`training/`), oude trainingsfoto's altijd bewaren.
+- Gebruik: automation staat alleen aan bij "bezoek verwacht"; melding bij elke bevestigde stijging van het aantal.
 - Melding moet snel komen (seconden, geen minuten).

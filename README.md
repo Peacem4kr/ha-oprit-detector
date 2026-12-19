@@ -18,8 +18,11 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 
 ## Hoe het telt
 
-Bij beweging (Axis-bewegingssensor) neemt de integratie na enkele seconden een foto en telt de voertuigen in de opritzone (de straat telt niet mee).
-Is het aantal hoger dan voorheen, dan volgt het event `oprit_detect_auto_aangekomen`. Een daling telt pas na een tweede controle.
+- De Axis-bewegingsdetectie bewaakt alleen de oprit (venster ingesteld in de camera).
+- Bij beweging scant de integratie meteen (wachttijd instelbaar, nu 1 s) en daarna elke seconde, zolang er de laatste 5 s beweging was (max. 20 s).
+- Alleen voertuigen met het midden in de opritzone tellen; de straatzone telt nooit.
+- Een hoger of lager aantal telt pas als 2 scans na elkaar het zeggen. Bij een bevestigde stijging volgt het event `oprit_detect_auto_aangekomen`.
+- Elke 5 minuten een controlescan als vangnet. Tellogica testen: `python tests/test_teller.py`.
 
 ## Trainer (model bijtrainen)
 

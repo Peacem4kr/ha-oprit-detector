@@ -19,7 +19,7 @@ CONF_REFERENCE_IDLE = "reference_idle_minutes"
 
 DEFAULT_NAME = "Oprit"
 DEFAULT_DETECTOR_URL = "http://192.168.1.34:8099"
-DEFAULT_DELAY = 10
+DEFAULT_DELAY = 0
 DEFAULT_MIN_SCORE = 0.05
 # Zone in pixels van een foto van 1280x800. Andere maten worden omgerekend.
 # Hele oprit, inclusief de parkeerplek linksonder.
@@ -39,5 +39,11 @@ VEHICLE_LABELS = ("car", "van", "truck", "bus", "motor", "motorcycle")
 DETECTOR_MIN_SCORE = 0.05
 DETECTOR_TIMEOUT = 30
 IMAGE_TIMEOUT = 15
-# Wacht seconden voor een tweede controle voor de referentie mag dalen.
+# Bevestigingsscan buiten een reeks (knop, referentiecontrole).
+RISE_CONFIRM_DELAY = 1
 DROP_CONFIRM_DELAY = 5
+# Reeks scans na beweging: elke BURST_INTERVAL seconden, zolang er de laatste
+# BURST_LINGER seconden beweging was, hoogstens BURST_MAX seconden lang.
+BURST_INTERVAL = 1.0
+BURST_LINGER = 5.0
+BURST_MAX = 20.0

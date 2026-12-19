@@ -21,7 +21,7 @@ class OpritEntity(Entity):
             identifiers={(DOMAIN, hub.entry.entry_id)},
             name=str(hub.cfg.get(CONF_NAME, DEFAULT_NAME)),
             manufacturer="Lokaal",
-            model="YOLOv8n (ONNX)",
+            model="YOLO (ONNX)",
         )
 
     async def async_added_to_hass(self) -> None:

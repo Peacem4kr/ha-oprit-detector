@@ -5,6 +5,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
+import time
 from typing import Any
 
 import aiohttp
@@ -20,6 +21,9 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    BURST_INTERVAL,
+    BURST_LINGER,
+    BURST_MAX,
     CONF_AUTO_REFERENCE,
     CONF_CAMERA_ENTITY,
     CONF_DELAY,
@@ -32,18 +36,18 @@ from .const import (
     CONF_ZONE,
     DEFAULT_DELAY,
     DEFAULT_DETECTOR_URL,
-    DEFAULT_EXCLUDE,
     DEFAULT_MIN_SCORE,
     DEFAULT_REFERENCE_IDLE,
     DEFAULT_REFERENCE_INTERVAL,
     DEFAULT_ZONE,
     DETECTOR_MIN_SCORE,
     DETECTOR_TIMEOUT,
-    DOMAIN,
     DROP_CONFIRM_DELAY,
     EVENT_ARRIVED,
     IMAGE_TIMEOUT,
+    RISE_CONFIRM_DELAY,
 )
+from .teller import UP, Teller
 from .zones import count_vehicles, parse_zone
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,13 +62,13 @@ class OpritHub:
         self.cfg: dict[str, Any] = {**entry.data, **entry.options}
         self._listeners: list[Callable[[], None]] = []
         self._lock = asyncio.Lock()
-        self._unsub_timer: Callable[[], None] | None = None
-        self._drop_unsub: Callable[[], None] | None = None
-        self._drop_pending = False
+        self._confirm_unsub: Callable[[], None] | None = None
+        self._burst_task: asyncio.Task | None = None
+        self._last_motion_mono = 0.0
         self._unsubs: list[Callable[[], None]] = []
+        self.teller = Teller()
 
         self.count: int | None = None
-        self.reference: int | None = None
         self.last_scan: datetime | None = None
         self.last_motion: datetime | None = None
         self.last_source: str | None = None
@@ -84,6 +88,20 @@ class OpritHub:
         except ValueError as exc:
             _LOGGER.error("Oprit: uitsluitzone ongeldig (%s), geen uitsluitzone", exc)
             self.exclude = None
+
+    # ---------- referentie (het bevestigde aantal) ----------
+    @property
+    def reference(self) -> int | None:
+        return self.teller.reference
+
+    @reference.setter
+    def reference(self, value: int | None) -> None:
+        self.teller.set_reference(value)
+
+    def set_reference(self, value: int | None) -> None:
+        self._cancel_confirm()
+        self.teller.set_reference(int(value) if value is not None else None)
+        self._notify()
 
     # ---------- luisteraars ----------
     def add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -121,75 +139,72 @@ class OpritHub:
                 )
 
     async def async_stop(self) -> None:
-        if self._unsub_timer:
-            self._unsub_timer()
-            self._unsub_timer = None
-        self._cancel_drop_check()
+        self._cancel_confirm()
+        if self._burst_task and not self._burst_task.done():
+            self._burst_task.cancel()
+        self._burst_task = None
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
 
-    # ---------- helpers ----------
-    def set_reference(self, value: int | None) -> None:
-        self._cancel_drop_check()
-        self.reference = int(value) if value is not None else None
-        self._notify()
+    # ---------- bevestigingsscan buiten een reeks ----------
+    def _cancel_confirm(self) -> None:
+        if self._confirm_unsub:
+            self._confirm_unsub()
+            self._confirm_unsub = None
 
-    def _cancel_drop_check(self) -> None:
-        if self._drop_unsub:
-            self._drop_unsub()
-            self._drop_unsub = None
-        self._drop_pending = False
-
-    def _schedule_drop_check(self) -> None:
-        if self._drop_unsub:
-            self._drop_unsub()
-            self._drop_unsub = None
+    def _schedule_confirm(self, delay: float) -> None:
+        self._cancel_confirm()
 
         @callback
         def _fire(_now: datetime) -> None:
-            self._drop_unsub = None
-            self.hass.async_create_task(
-                self.async_scan(source="controle", notify=True)
-            )
+            self._confirm_unsub = None
+            self.hass.async_create_task(self.async_scan(source="controle", notify=True))
 
-        self._drop_unsub = async_call_later(
-            self.hass, DROP_CONFIRM_DELAY, _fire
-        )
+        self._confirm_unsub = async_call_later(self.hass, delay, _fire)
 
-    # ---------- beweging ----------
+    def _burst_running(self) -> bool:
+        return self._burst_task is not None and not self._burst_task.done()
+
+    # ---------- beweging: meteen scannen en enkele seconden herhalen ----------
     @callback
     def _on_motion(self, event: Event) -> None:
         new_state = event.data.get("new_state")
         if new_state is None or new_state.state != "on":
             return
         self.last_motion = dt_util.now()
-        self._schedule_scan()
+        self._last_motion_mono = time.monotonic()
+        if not self._burst_running():
+            self._burst_task = self.entry.async_create_background_task(
+                self.hass, self._async_burst(), "oprit_detect_scanreeks"
+            )
 
-    @callback
-    def _schedule_scan(self) -> None:
-        if self._unsub_timer:
-            self._unsub_timer()
-            self._unsub_timer = None
-        delay = max(0, int(float(self.cfg.get(CONF_DELAY, DEFAULT_DELAY))))
-
-        @callback
-        def _fire(_now: datetime) -> None:
-            self._unsub_timer = None
-            self.hass.async_create_task(self._async_motion_scan())
-
-        if delay == 0:
-            self.hass.async_create_task(self._async_motion_scan())
-        else:
-            self._unsub_timer = async_call_later(self.hass, delay, _fire)
-
-    async def _async_motion_scan(self) -> None:
-        await self.async_scan(source="beweging", notify=True)
+    async def _async_burst(self) -> None:
+        start = time.monotonic()
+        delay = max(0.0, float(self.cfg.get(CONF_DELAY, DEFAULT_DELAY)))
+        if delay:
+            await asyncio.sleep(delay)
+        while True:
+            t0 = time.monotonic()
+            await self.async_scan(source="beweging", notify=True)
+            now = time.monotonic()
+            pending = self.teller.pending is not None
+            quiet = now - self._last_motion_mono > BURST_LINGER
+            too_long = now - start > BURST_MAX
+            # Stop als het stil is, of als de reeks te lang duurt; een
+            # verandering die nog bevestigd moet worden krijgt altijd nog een scan.
+            if (quiet or too_long) and not pending:
+                return
+            if too_long and now - start > BURST_MAX + 3 * BURST_INTERVAL:
+                return
+            await asyncio.sleep(max(0.0, BURST_INTERVAL - (now - t0)))
 
     # ---------- referentie ----------
     async def _async_reference_tick(self, _now: datetime) -> None:
         idle = float(self.cfg.get(CONF_REFERENCE_IDLE, DEFAULT_REFERENCE_IDLE))
         if self.last_motion and (dt_util.now() - self.last_motion) < timedelta(minutes=idle):
+            return
+        if self._burst_running():
             return
         await self.async_scan(source="referentie", notify=True)
 
@@ -246,35 +261,29 @@ class OpritHub:
                 result.get("width"),
                 result.get("height"),
             )
-            previous = self.reference
-            arrival = previous is not None and count > previous
+            uitkomst = self.teller.update(count)
             self.count = count
             self.last_found = found
             self.last_scan = dt_util.now()
             self.last_source = source
             self.last_ms = result.get("ms")
             self.last_error = None
-            # De referentie is het laatst getelde aantal. Een daling accepteren
-            # we pas na een tweede scan, zodat een enkele gemiste detectie geen
-            # valse melding geeft bij de volgende scan.
-            if previous is not None and count < previous:
-                if self._drop_pending:
-                    self._cancel_drop_check()
-                    self.reference = count
-                else:
-                    self._drop_pending = True
-                    self._schedule_drop_check()
-            else:
-                self._cancel_drop_check()
-                self.reference = count
 
-            if notify and arrival:
+            # Buiten een reeks scans zorgen we zelf voor een tweede scan.
+            if uitkomst.bevestigen and not self._burst_running():
+                self._schedule_confirm(
+                    RISE_CONFIRM_DELAY if uitkomst.richting == UP else DROP_CONFIRM_DELAY
+                )
+            elif not uitkomst.bevestigen:
+                self._cancel_confirm()
+
+            if notify and uitkomst.aankomst:
                 self.hass.bus.async_fire(
                     EVENT_ARRIVED,
                     {
                         "entry_id": self.entry.entry_id,
                         "count": count,
-                        "previous": previous,
+                        "previous": uitkomst.vorige,
                         "source": source,
                         "found": found,
                     },
@@ -284,11 +293,11 @@ class OpritHub:
                 "ok": True,
                 "count": count,
                 "reference": self.reference,
-                "previous": previous,
-                "arrival": arrival,
+                "previous": uitkomst.vorige,
+                "arrival": uitkomst.aankomst,
+                "pending": self.teller.pending,
                 "found": found,
                 "ms": result.get("ms"),
                 "width": result.get("width"),
                 "height": result.get("height"),
             }
-
