@@ -24,4 +24,15 @@ Is het aantal hoger dan voorheen, dan volgt het event `oprit_detect_auto_aangeko
 ## Trainer (model bijtrainen)
 
 Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden.
-Duid alleen auto's aan. Trainen gebeurt op een pc of in Google Colab, niet op HA; de zip bevat `train_yolo.py`.
+Duid alleen auto's aan ("car").
+
+Trainen op de eigen pc (NVIDIA-kaart), in de map `training`:
+
+```powershell
+cd training
+uv run python prepare.py data/dataset.zip 20261219   # zip uit de trainer; laatste argument = testdag(en)
+uv run python train.py                               # enkele minuten; maakt runs/oprit/weights/best.onnx
+uv run python evaluate.py ../oprit-detector/yolo11s_visdrone.onnx runs/oprit/weights/best.onnx
+```
+
+Foto's en modellen blijven lokaal (niet in Git). Een goed model upload je in de trainer onder "Model uploaden".
