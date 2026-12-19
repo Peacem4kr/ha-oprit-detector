@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+
+# training (lokaal, niet in de openbare repo)
+training/.venv/
+training/data/
+training/runs/
+training/*.pt
+training/*.onnx
+training/*.log
