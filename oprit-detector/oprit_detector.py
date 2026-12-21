@@ -386,6 +386,31 @@ def _capture(auto: bool = False) -> dict:
     return {"ok": True, "name": name, "prelabel": prelabel_n, "skipped": False}
 
 
+_STAMP_RE = re.compile(r"^\d{8}_\d{6}_\d{6}$")
+_TAG_RE = re.compile(r"^[a-z]{1,20}$")
+
+
+def _upload(data: bytes, stamp: str = "", tag: str = "") -> dict:
+    """Bewaar een foto die de integratie stuurt (bv. de scans rond een melding)."""
+    if len(data) < 1024 or not data.startswith(b"\xff\xd8"):
+        raise ValueError("geen JPEG-foto ontvangen")
+    if not _STAMP_RE.match(stamp or ""):
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+    suffix = f"_{tag}" if _TAG_RE.match(tag or "") else ""
+    name = f"frame_{stamp}{suffix}.jpg"
+    _ensure_dirs()
+    if _image_path(name).exists():
+        return {"ok": True, "name": name, "bestond": True}
+    _image_path(name).write_bytes(data)
+    prelabel_n = 0
+    if _load_settings().get("prelabel", True):
+        boxes = _prelabel_boxes(data)
+        prelabel_n = len(boxes)
+        if boxes:
+            _write_boxes(_auto_label_path(name), boxes)
+    return {"ok": True, "name": name, "prelabel": prelabel_n}
+
+
 def _list_images() -> list[dict]:
     _ensure_dirs()
     items = []
@@ -754,6 +779,18 @@ class Handler(BaseHTTPRequestHandler):
                     result = _capture(auto=False)
                     self._json(200, result)
                 except Exception as exc:  # noqa: BLE001
+                    self._json(400, {"error": str(exc)})
+                return
+            if path == "/trainer/api/upload":
+                query = parse_qs(url.query)
+                try:
+                    result = _upload(
+                        self._read_body(),
+                        query.get("tijd", [""])[0],
+                        query.get("soort", [""])[0],
+                    )
+                    self._json(200, result)
+                except ValueError as exc:
                     self._json(400, {"error": str(exc)})
                 return
             if path.startswith("/trainer/api/labels/"):

@@ -47,3 +47,5 @@ DROP_CONFIRM_DELAY = 5
 BURST_INTERVAL = 1.0
 BURST_LINGER = 5.0
 BURST_MAX = 20.0
+# Hoogstens zoveel foto's van een reeks naar de trainer bij een (tegengehouden) melding.
+TRAINING_MAX_FOTOS = 25

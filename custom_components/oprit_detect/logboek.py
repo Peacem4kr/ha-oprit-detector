@@ -117,3 +117,9 @@ class Logboek:
                 w.writerow(rij)
             self._tel(rij)
             return rij
+
+    def bewaar_trainingsfoto(self, naam: str, image: bytes) -> None:
+        """Reserve als de trainer niet bereikbaar is: map training/ in het logboek."""
+        map_ = self.map / "training"
+        map_.mkdir(parents=True, exist_ok=True)
+        (map_ / naam).write_bytes(image)

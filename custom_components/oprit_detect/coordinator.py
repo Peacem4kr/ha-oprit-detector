@@ -46,6 +46,7 @@ from .const import (
     EVENT_ARRIVED,
     IMAGE_TIMEOUT,
     RISE_CONFIRM_DELAY,
+    TRAINING_MAX_FOTOS,
 )
 from .logboek import MELDING, TEGENGEHOUDEN, Logboek
 from .teller import UP, Teller
@@ -71,6 +72,10 @@ class OpritHub:
         self.logboek = Logboek(hass.config.path("oprit_detect_logboek"))
         # De scan die een stijging zag die nog bevestigd moet worden.
         self._rise: dict[str, Any] | None = None
+        # Foto's van de huidige reeks scans; na een (tegengehouden) melding
+        # gaan ze allemaal naar de trainer.
+        self._reeks: list[tuple[datetime, bytes]] = []
+        self._reeks_soort: str | None = None
 
         self.count: int | None = None
         self.last_scan: datetime | None = None
@@ -180,6 +185,55 @@ class OpritHub:
             _LOGGER.exception("Oprit: schrijven in logboek mislukt")
         self._notify()
 
+    # ---------- foto's voor de trainer ----------
+    def _markeer_reeks(self, soort: str) -> None:
+        """Bewaar de foto's van deze reeks; buiten een reeks meteen."""
+        if self._reeks_soort != MELDING:
+            self._reeks_soort = soort
+        if not self._burst_running():
+            self._flush_reeks()
+
+    @callback
+    def _flush_reeks(self) -> None:
+        fotos, soort = self._reeks, self._reeks_soort
+        self._reeks, self._reeks_soort = [], None
+        if not soort or not fotos:
+            return
+        self.entry.async_create_background_task(
+            self.hass,
+            self._async_stuur_fotos(fotos[:TRAINING_MAX_FOTOS], soort),
+            "oprit_detect_fotos_naar_trainer",
+        )
+
+    async def _async_stuur_fotos(self, fotos: list[tuple[datetime, bytes]], soort: str) -> None:
+        base = str(self.cfg.get(CONF_DETECTOR_URL) or DEFAULT_DETECTOR_URL).rstrip("/")
+        session = async_get_clientsession(self.hass)
+        verstuurd = 0
+        for tijd, image in fotos:
+            stempel = dt_util.as_utc(tijd).strftime("%Y%m%d_%H%M%S_%f")
+            try:
+                async with session.post(
+                    f"{base}/trainer/api/upload?tijd={stempel}&soort={soort}",
+                    data=image,
+                    headers={"Content-Type": "image/jpeg"},
+                    timeout=aiohttp.ClientTimeout(total=DETECTOR_TIMEOUT),
+                ) as resp:
+                    if resp.status != 200:
+                        raise RuntimeError(f"trainer antwoord {resp.status}")
+                verstuurd += 1
+            except Exception as exc:  # noqa: BLE001
+                # Trainer niet bereikbaar of te oud: bewaar de foto in het logboek.
+                _LOGGER.debug("Oprit: foto niet naar trainer (%s), lokaal bewaard", exc)
+                await self.hass.async_add_executor_job(
+                    self.logboek.bewaar_trainingsfoto,
+                    f"frame_{stempel}_{soort}.jpg",
+                    image,
+                )
+        _LOGGER.info(
+            "Oprit: %s van %s foto's (%s) naar de trainer gestuurd",
+            verstuurd, len(fotos), soort,
+        )
+
     # ---------- bevestigingsscan buiten een reeks ----------
     def _cancel_confirm(self) -> None:
         if self._confirm_unsub:
@@ -213,6 +267,14 @@ class OpritHub:
             )
 
     async def _async_burst(self) -> None:
+        self._reeks = []
+        self._reeks_soort = None
+        try:
+            await self._async_burst_loop()
+        finally:
+            self._flush_reeks()
+
+    async def _async_burst_loop(self) -> None:
         start = time.monotonic()
         delay = max(0.0, float(self.cfg.get(CONF_DELAY, DEFAULT_DELAY)))
         if delay:
@@ -302,6 +364,9 @@ class OpritHub:
             self.last_source = source
             self.last_ms = result.get("ms")
             self.last_error = None
+            self._reeks.append((self.last_scan, image))
+            if not self._burst_running():
+                del self._reeks[:-3]
 
             # Buiten een reeks scans zorgen we zelf voor een tweede scan.
             if uitkomst.bevestigen and not self._burst_running():
@@ -330,6 +395,7 @@ class OpritHub:
                 and not uitkomst.aankomst
             ):
                 self.hass.async_create_task(self._async_log(TEGENGEHOUDEN, rise))
+                self._markeer_reeks(TEGENGEHOUDEN)
 
             if notify and uitkomst.aankomst:
                 self.hass.bus.async_fire(
@@ -355,6 +421,7 @@ class OpritHub:
                         },
                     )
                 )
+                self._markeer_reeks(MELDING)
             self._notify()
             return {
                 "ok": True,
