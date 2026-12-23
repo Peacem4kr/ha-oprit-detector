@@ -90,19 +90,28 @@ function formatDate(ts) {
   } catch (_) { return ""; }
 }
 
+// Foto's uit een meldingsreeks hebben _melding of _tegengehouden in de naam.
+function soortVan(name) {
+  const m = /_(melding|tegengehouden)\.jpe?g$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+
 function renderGallery() {
   const g = $("gallery");
   g.innerHTML = "";
   const images = (state.images || []).filter((img) => {
     if (filter === "labeled") return img.has_label;
     if (filter === "unlabeled") return !img.has_label;
+    if (filter === "melding" || filter === "tegengehouden") return soortVan(img.name) === filter;
     return true;
   });
   $("empty").hidden = images.length > 0;
   for (const img of images) {
     const card = document.createElement("div");
     card.className = "thumb";
+    const soort = soortVan(img.name);
     card.innerHTML = `
+      ${soort ? `<span class="soort ${soort}">${soort === "melding" ? "Melding" : "Tegengehouden"}</span>` : ""}
       <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
       <div class="thumb-meta">
         <span>${formatDate(img.mtime)}</span>

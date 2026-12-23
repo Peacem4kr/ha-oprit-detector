@@ -80,7 +80,7 @@ label.file input { display: none; }
 .message { min-height: 1.2em; margin: 10px 0 0; color: var(--warn); }
 .message.ok { color: var(--ok); }
 .gallery-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.filters { display: flex; gap: 8px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filter.active { border-color: var(--accent); color: var(--accent); }
 .gallery {
   display: grid;
@@ -96,6 +96,10 @@ label.file input { display: none; }
   transition: border-color 0.15s;
 }
 .thumb:hover { border-color: var(--accent); }
+.thumb { position: relative; }
+.soort { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; color: #fff; }
+.soort.melding { background: var(--danger); }
+.soort.tegengehouden { background: var(--warn); color: #222; }
 .thumb img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; background: #000; }
 .thumb-meta { padding: 8px 10px; display: flex; justify-content: space-between; gap: 6px; font-size: 0.8rem; color: var(--muted); }
 .badge { padding: 2px 7px; border-radius: 99px; font-size: 0.75rem; white-space: nowrap; }

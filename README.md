@@ -30,7 +30,7 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 - Werkt altijd, ook als de automation uit staat: elke melding wordt bijgehouden alsof de automation aan stond.
 - Elke melding en elke **tegengehouden melding** (stijging die de tweede scan niet bevestigde) komt in `/config/oprit_detect_logboek/logboek.csv` (tijd, van→naar, bron, scores), met een foto in `fotos/` met kaders rond de getelde auto's.
 - Tellers in HA: **Oprit Meldingen** en **Oprit Tegengehouden meldingen** (totaal; per dag in de attributen).
-- Bij een (tegengehouden) melding gaan **alle foto's van die scanreeks** (max. 25, zonder kaders) naar de trainer, met `_melding` of `_tegengehouden` in de naam. Zo komen oprijdende auto's en valse beelden in de training. Is de trainer niet bereikbaar, dan komen ze in `oprit_detect_logboek/training/`.
+- Bij een (tegengehouden) melding gaan **alle foto's van die scanreeks** (max. 25, zonder kaders) naar de trainer, met `_melding` of `_tegengehouden` in de naam. In de trainer vind je ze met de knoppen **Meldingen** en **Tegengehouden**. Zo komen oprijdende auto's en valse beelden in de training. Is de trainer niet bereikbaar, dan komen ze in `oprit_detect_logboek/training/`.
 - Daarna de foto's nakijken: echte aankomst of vals? Test: `python tests/test_logboek.py`.
 
 ## Trainer (model bijtrainen)
