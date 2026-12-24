@@ -50,6 +50,8 @@ PORT = int(os.environ.get("OPRIT_PORT", "8099"))
 IMGSZ = 640
 MIN_CONF = 0.05  # lage drempel; de component filtert verder zelf
 NMS_IOU = 0.45
+PRELABEL_MIN_SCORE = 0.25  # voorstel-kaders in de trainer
+PRELABEL_OVERLAP_DUBBEL = 0.7  # zelfde als de integratie
 PAD = 114
 
 with open(LABELS_PATH, encoding="utf-8") as _f:
@@ -294,16 +296,30 @@ def _write_boxes(path: Path, boxes: list[list[float]]) -> None:
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def _overlap_kleinste(a, b) -> float:
+    """Deel van het kleinste kader dat in het andere ligt."""
+    iw = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    ih = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    m = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return iw * ih / m if m > 0 else 0.0
+
+
 def _prelabel_boxes(data: bytes) -> list[list[float]]:
-    """Voorstel-kaders van het huidige model (alleen voertuigen)."""
+    """Voorstel-kaders van het huidige model (alleen voertuigen).
+
+    Alleen kaders vanaf PRELABEL_MIN_SCORE, en van kaders die grotendeels
+    over elkaar liggen blijft enkel het zekerste (zelfde regel als de integratie).
+    """
     try:
-        result = detect(data, 0.02)
+        result = detect(data, PRELABEL_MIN_SCORE)
     except Exception:
         return []
     w = float(result.get("width") or 1)
     h = float(result.get("height") or 1)
     out: list[list[float]] = []
-    for det in result.get("detections") or []:
+    kept: list[list[float]] = []
+    dets = sorted(result.get("detections") or [], key=lambda d: -float(d.get("score", 0)))
+    for det in dets:
         label = str(det.get("label", ""))
         if label not in VEHICLE_LABELS or label not in LABELS:
             continue
@@ -316,6 +332,9 @@ def _prelabel_boxes(data: bytes) -> list[list[float]]:
         bw, bh = x2 - x1, y2 - y1
         if bw < 4 or bh < 4:
             continue
+        if any(_overlap_kleinste([x1, y1, x2, y2], k) >= PRELABEL_OVERLAP_DUBBEL for k in kept):
+            continue
+        kept.append([x1, y1, x2, y2])
         out.append([LABELS.index(label), (x1 + x2) / 2 / w, (y1 + y2) / 2 / h, bw / w, bh / h])
     return out
 

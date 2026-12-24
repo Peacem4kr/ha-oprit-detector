@@ -35,7 +35,7 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 
 ## Trainer (model bijtrainen)
 
-Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden.
+Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden. Voorstel-kaders komen pas vanaf 25% zekerheid, zonder dubbele kaders rond dezelfde auto.
 Duid alleen auto's aan ("car").
 
 Trainen op de eigen pc (NVIDIA-kaart), in de map `training`:
