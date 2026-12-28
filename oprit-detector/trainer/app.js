@@ -90,9 +90,9 @@ function formatDate(ts) {
   } catch (_) { return ""; }
 }
 
-// Foto's uit een meldingsreeks hebben _melding of _tegengehouden in de naam.
+// Foto's uit een meldingsreeks hebben _melding, _tegengehouden of _twijfel in de naam.
 function soortVan(name) {
-  const m = /_(melding|tegengehouden)\.jpe?g$/i.exec(name || "");
+  const m = /_(melding|tegengehouden|twijfel)\.jpe?g$/i.exec(name || "");
   return m ? m[1].toLowerCase() : "";
 }
 
@@ -102,7 +102,7 @@ function renderGallery() {
   const images = (state.images || []).filter((img) => {
     if (filter === "labeled") return img.has_label;
     if (filter === "unlabeled") return !img.has_label;
-    if (filter === "melding" || filter === "tegengehouden") return soortVan(img.name) === filter;
+    if (["melding", "tegengehouden", "twijfel"].includes(filter)) return soortVan(img.name) === filter;
     return true;
   });
   $("empty").hidden = images.length > 0;
@@ -111,7 +111,7 @@ function renderGallery() {
     card.className = "thumb";
     const soort = soortVan(img.name);
     card.innerHTML = `
-      ${soort ? `<span class="soort ${soort}">${soort === "melding" ? "Melding" : "Tegengehouden"}</span>` : ""}
+      ${soort ? `<span class="soort ${soort}">${{ melding: "Melding", tegengehouden: "Tegengehouden", twijfel: "Twijfel" }[soort]}</span>` : ""}
       <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
       <div class="thumb-meta">
         <span>${formatDate(img.mtime)}</span>

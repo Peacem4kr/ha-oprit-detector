@@ -41,4 +41,14 @@ n, _ = count_vehicles(
 )
 assert n == 1
 
+# Bezorger van 28/12 14:28 (score 0.20): met drempel 0.5 telt hij niet,
+# met de twijfeldrempel 0.05 wel (twijfel: foto's naar de trainer, geen melding).
+POSTBODE = [
+    car(0.946, [115.6, 468.6, 498.8, 795.1]),
+    car(0.909, [363.0, 196.3, 630.5, 504.4]),
+    car(0.204, [201.4, 146.1, 265.8, 369.1]),
+]
+assert count_vehicles(POSTBODE, ZONE, STRAAT, 0.5, 1280, 800)[0] == 2
+assert count_vehicles(POSTBODE, ZONE, STRAAT, 0.05, 1280, 800)[0] == 3
+
 print("Zones: alle controles OK")

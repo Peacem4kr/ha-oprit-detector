@@ -47,8 +47,10 @@ from .const import (
     IMAGE_TIMEOUT,
     RISE_CONFIRM_DELAY,
     TRAINING_MAX_FOTOS,
+    TWIJFEL_MIN_SCORE,
+    TWIJFEL_PAUZE,
 )
-from .logboek import MELDING, TEGENGEHOUDEN, Logboek
+from .logboek import MELDING, TEGENGEHOUDEN, TWIJFEL, Logboek
 from .teller import UP, Teller
 from .zones import count_vehicles, parse_zone
 
@@ -76,6 +78,10 @@ class OpritHub:
         # gaan ze allemaal naar de trainer.
         self._reeks: list[tuple[datetime, bytes]] = []
         self._reeks_soort: str | None = None
+        # Twijfel: was er bij de vorige scan een twijfelkader, en wanneer
+        # gingen er voor het laatst twijfelfoto's naar de trainer.
+        self._twijfel_vorige = False
+        self._twijfel_laatst = 0.0
 
         self.count: int | None = None
         self.last_scan: datetime | None = None
@@ -188,7 +194,8 @@ class OpritHub:
     # ---------- foto's voor de trainer ----------
     def _markeer_reeks(self, soort: str) -> None:
         """Bewaar de foto's van deze reeks; buiten een reeks meteen."""
-        if self._reeks_soort != MELDING:
+        rang = {TWIJFEL: 1, TEGENGEHOUDEN: 2, MELDING: 3}
+        if rang.get(soort, 0) > rang.get(self._reeks_soort, 0):
             self._reeks_soort = soort
         if not self._burst_running():
             self._flush_reeks()
@@ -356,6 +363,16 @@ class OpritHub:
                 result.get("width"),
                 result.get("height"),
             )
+            # Twijfel: met een lage drempel zien we meer voertuigen in de zone.
+            count_laag, _ = count_vehicles(
+                result.get("detections") or [],
+                self.zone,
+                self.exclude,
+                min(TWIJFEL_MIN_SCORE, min_score),
+                result.get("width"),
+                result.get("height"),
+            )
+            twijfel = count_laag > count
             pending_before = self.teller.pending
             uitkomst = self.teller.update(count)
             self.count = count
@@ -422,6 +439,17 @@ class OpritHub:
                     )
                 )
                 self._markeer_reeks(MELDING)
+            # Een nieuw twijfelkader: geen melding, wel foto's voor de trainer.
+            nu_mono = time.monotonic()
+            if (
+                notify
+                and twijfel
+                and not self._twijfel_vorige
+                and nu_mono - self._twijfel_laatst > TWIJFEL_PAUZE
+            ):
+                self._twijfel_laatst = nu_mono
+                self._markeer_reeks(TWIJFEL)
+            self._twijfel_vorige = twijfel
             self._notify()
             return {
                 "ok": True,

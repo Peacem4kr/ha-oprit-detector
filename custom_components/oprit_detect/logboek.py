@@ -15,6 +15,8 @@ import threading
 
 MELDING = "melding"
 TEGENGEHOUDEN = "tegengehouden"
+# Alleen voor de trainer, niet in het logboek.
+TWIJFEL = "twijfel"
 SOORTEN = (MELDING, TEGENGEHOUDEN)
 KOLOMMEN = ["tijd", "soort", "van", "naar", "bron", "scores", "foto", "voertuigen"]
 

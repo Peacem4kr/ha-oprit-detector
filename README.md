@@ -31,11 +31,12 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 - Elke melding en elke **tegengehouden melding** (stijging die de tweede scan niet bevestigde) komt in `/config/oprit_detect_logboek/logboek.csv` (tijd, van→naar, bron, scores), met een foto in `fotos/` met kaders rond de getelde auto's.
 - Tellers in HA: **Oprit Meldingen** en **Oprit Tegengehouden meldingen** (totaal; per dag in de attributen).
 - Bij een (tegengehouden) melding gaan **alle foto's van die scanreeks** (max. 25, zonder kaders) naar de trainer, met `_melding` of `_tegengehouden` in de naam. In de trainer vind je ze met de knoppen **Meldingen** en **Tegengehouden**. Zo komen oprijdende auto's en valse beelden in de training. Is de trainer niet bereikbaar, dan komen ze in `oprit_detect_logboek/training/`.
+- Een auto telt pas vanaf 50% zekerheid (instelling `min_score`). Ziet het model in de zone iets tussen 5% en 50% (bv. een persoon), dan komt er geen melding maar gaan de foto's als `_twijfel` naar de trainer (knop **Twijfel**, hoogstens om de 10 minuten).
 - Daarna de foto's nakijken: echte aankomst of vals? Test: `python tests/test_logboek.py`.
 
 ## Trainer (model bijtrainen)
 
-Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden. Voorstel-kaders komen pas vanaf 25% zekerheid, zonder dubbele kaders rond dezelfde auto.
+Open `http://<HA-ip>:8099/trainer/`: foto's nemen (ook automatisch), kaders rond auto's tekenen, dataset als zip downloaden, getraind ONNX-model terug uploaden. Voorstel-kaders komen pas vanaf 25% zekerheid, zonder dubbele kaders rond dezelfde auto. Label personen als **people**: het model leert dan het verschil met een auto; personen tellen nooit mee.
 Duid alleen auto's aan ("car").
 
 Trainen op de eigen pc (NVIDIA-kaart), in de map `training`:

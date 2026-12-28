@@ -20,7 +20,11 @@ CONF_REFERENCE_IDLE = "reference_idle_minutes"
 DEFAULT_NAME = "Oprit"
 DEFAULT_DETECTOR_URL = "http://192.168.1.34:8099"
 DEFAULT_DELAY = 0
-DEFAULT_MIN_SCORE = 0.05
+DEFAULT_MIN_SCORE = 0.5
+# Twijfel: een extra kader in de zone tussen deze score en min_score geeft geen
+# melding, maar de foto's gaan wel naar de trainer (hoogstens om de TWIJFEL_PAUZE s).
+TWIJFEL_MIN_SCORE = 0.05
+TWIJFEL_PAUZE = 600
 # Zone in pixels van een foto van 1280x800. Andere maten worden omgerekend.
 # Hele oprit, inclusief de parkeerplek linksonder.
 DEFAULT_ZONE = "0,285 250,255 500,225 700,205 980,200 1050,800 0,800"
