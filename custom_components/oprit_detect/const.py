@@ -23,8 +23,11 @@ DEFAULT_DELAY = 0
 DEFAULT_MIN_SCORE = 0.5
 # Twijfel: een extra kader in de zone tussen deze score en min_score geeft geen
 # melding, maar de foto's gaan wel naar de trainer (hoogstens om de TWIJFEL_PAUZE s).
-TWIJFEL_MIN_SCORE = 0.05
-TWIJFEL_PAUZE = 600
+# Een twijfel telt pas als twee scans na elkaar hem zien; er gaan dan
+# hoogstens TWIJFEL_MAX_FOTOS foto's rond dat moment naar de trainer.
+TWIJFEL_MIN_SCORE = 0.2
+TWIJFEL_PAUZE = 1800
+TWIJFEL_MAX_FOTOS = 5
 # Zone in pixels van een foto van 1280x800. Andere maten worden omgerekend.
 # Hele oprit, inclusief de parkeerplek linksonder.
 DEFAULT_ZONE = "0,285 250,255 500,225 700,205 980,200 1050,800 0,800"
@@ -45,7 +48,8 @@ DETECTOR_TIMEOUT = 30
 IMAGE_TIMEOUT = 15
 # Bevestigingsscan buiten een reeks (knop, referentiecontrole).
 RISE_CONFIRM_DELAY = 1
-DROP_CONFIRM_DELAY = 5
+# Een daling telt pas na teller.DROP_HOLD (120 s); de controlescan komt net daarna.
+DROP_CONFIRM_DELAY = 125
 # Reeks scans na beweging: elke BURST_INTERVAL seconden, zolang er de laatste
 # BURST_LINGER seconden beweging was, hoogstens BURST_MAX seconden lang.
 BURST_INTERVAL = 1.0

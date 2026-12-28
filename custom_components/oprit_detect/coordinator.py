@@ -47,11 +47,12 @@ from .const import (
     IMAGE_TIMEOUT,
     RISE_CONFIRM_DELAY,
     TRAINING_MAX_FOTOS,
+    TWIJFEL_MAX_FOTOS,
     TWIJFEL_MIN_SCORE,
     TWIJFEL_PAUZE,
 )
 from .logboek import MELDING, TEGENGEHOUDEN, TWIJFEL, Logboek
-from .teller import UP, Teller
+from .teller import DOWN, UP, Teller
 from .zones import count_vehicles, parse_zone
 
 _LOGGER = logging.getLogger(__name__)
@@ -80,8 +81,9 @@ class OpritHub:
         self._reeks_soort: str | None = None
         # Twijfel: was er bij de vorige scan een twijfelkader, en wanneer
         # gingen er voor het laatst twijfelfoto's naar de trainer.
-        self._twijfel_vorige = False
+        self._twijfel_na_elkaar = 0
         self._twijfel_laatst = 0.0
+        self._twijfel_idx = 0
 
         self.count: int | None = None
         self.last_scan: datetime | None = None
@@ -206,6 +208,10 @@ class OpritHub:
         self._reeks, self._reeks_soort = [], None
         if not soort or not fotos:
             return
+        if soort == TWIJFEL:
+            # Alleen de foto's rond het twijfelmoment.
+            begin = max(0, self._twijfel_idx - (TWIJFEL_MAX_FOTOS - 2))
+            fotos = fotos[begin:begin + TWIJFEL_MAX_FOTOS]
         self.entry.async_create_background_task(
             self.hass,
             self._async_stuur_fotos(fotos[:TRAINING_MAX_FOTOS], soort),
@@ -280,6 +286,9 @@ class OpritHub:
             await self._async_burst_loop()
         finally:
             self._flush_reeks()
+            # Een daling die nog loopt, krijgt na de wachttijd een controlescan.
+            if self.teller.pending == DOWN:
+                self._schedule_confirm(DROP_CONFIRM_DELAY)
 
     async def _async_burst_loop(self) -> None:
         start = time.monotonic()
@@ -290,7 +299,8 @@ class OpritHub:
             t0 = time.monotonic()
             await self.async_scan(source="beweging", notify=True)
             now = time.monotonic()
-            pending = self.teller.pending is not None
+            # Alleen een stijging houdt de reeks gaande; een daling wacht 2 minuten.
+            pending = self.teller.pending == UP
             quiet = now - self._last_motion_mono > BURST_LINGER
             too_long = now - start > BURST_MAX
             # Stop als het stil is, of als de reeks te lang duurt; een
@@ -440,16 +450,17 @@ class OpritHub:
                 )
                 self._markeer_reeks(MELDING)
             # Een nieuw twijfelkader: geen melding, wel foto's voor de trainer.
+            # Twee scans na elkaar, en hoogstens één keer per TWIJFEL_PAUZE.
+            self._twijfel_na_elkaar = self._twijfel_na_elkaar + 1 if twijfel else 0
             nu_mono = time.monotonic()
             if (
                 notify
-                and twijfel
-                and not self._twijfel_vorige
+                and self._twijfel_na_elkaar == 2
                 and nu_mono - self._twijfel_laatst > TWIJFEL_PAUZE
             ):
                 self._twijfel_laatst = nu_mono
+                self._twijfel_idx = len(self._reeks) - 1
                 self._markeer_reeks(TWIJFEL)
-            self._twijfel_vorige = twijfel
             self._notify()
             return {
                 "ok": True,

@@ -22,7 +22,7 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 - Bij beweging scant de integratie meteen (wachttijd instelbaar, nu 1 s) en daarna elke seconde, zolang er de laatste 5 s beweging was (max. 20 s).
 - Alleen voertuigen met het midden in de opritzone tellen; de straatzone telt nooit.
 - Twee kaders rond dezelfde auto (een kader ligt voor meer dan 70% in een ander) tellen maar één keer.
-- Een hoger of lager aantal telt pas als 2 scans na elkaar het zeggen. Bij een bevestigde stijging volgt het event `oprit_detect_auto_aangekomen`.
+- Een hoger aantal telt pas als 2 scans na elkaar het zeggen, een lager aantal pas na 2 minuten. Bij een bevestigde stijging volgt het event `oprit_detect_auto_aangekomen`.
 - Elke 5 minuten een controlescan als vangnet. Tellogica testen: `python tests/test_teller.py` en `python tests/test_zones.py`.
 
 ## Logboek (valse meldingen meten)
@@ -31,7 +31,8 @@ Doel: melding als het verwachte bezoek aankomt (de automation wordt aangezet via
 - Elke melding en elke **tegengehouden melding** (stijging die de tweede scan niet bevestigde) komt in `/config/oprit_detect_logboek/logboek.csv` (tijd, van→naar, bron, scores), met een foto in `fotos/` met kaders rond de getelde auto's.
 - Tellers in HA: **Oprit Meldingen** en **Oprit Tegengehouden meldingen** (totaal; per dag in de attributen).
 - Bij een (tegengehouden) melding gaan **alle foto's van die scanreeks** (max. 25, zonder kaders) naar de trainer, met `_melding` of `_tegengehouden` in de naam. In de trainer vind je ze met de knoppen **Meldingen** en **Tegengehouden**. Zo komen oprijdende auto's en valse beelden in de training. Is de trainer niet bereikbaar, dan komen ze in `oprit_detect_logboek/training/`.
-- Een auto telt pas vanaf 50% zekerheid (instelling `min_score`). Ziet het model in de zone iets tussen 5% en 50% (bv. een persoon), dan komt er geen melding maar gaan de foto's als `_twijfel` naar de trainer (knop **Twijfel**, hoogstens om de 10 minuten).
+- Een auto telt pas vanaf 50% zekerheid (instelling `min_score`). Ziet het model in twee scans na elkaar iets tussen 20% en 50% in de zone, dan komt er geen melding maar gaan 5 foto's als `_twijfel` naar de trainer (knop **Twijfel**, hoogstens om het half uur).
+- Een daling telt pas als ze 2 minuten blijft duren. Zo geeft een weerkaatsing in het raam (licht binnen aan) geen valse melding als de eigen auto's weer zichtbaar worden.
 - Daarna de foto's nakijken: echte aankomst of vals? Test: `python tests/test_logboek.py`.
 
 ## Trainer (model bijtrainen)
