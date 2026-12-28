@@ -16,6 +16,10 @@ let editor = {
   drawH: 0,
 };
 let refreshTimer = null;
+// Aangevinkte foto's (namen) om in één keer te verwijderen.
+const gekozen = new Set();
+let laatsteVinkje = null;
+let zichtbaar = [];
 
 function setMessage(text, ok = false) {
   const m = $("message");
@@ -106,11 +110,16 @@ function renderGallery() {
     return true;
   });
   $("empty").hidden = images.length > 0;
+  // Vinkjes van foto's die niet meer bestaan, vallen weg.
+  const bestaand = new Set((state.images || []).map((i) => i.name));
+  for (const n of [...gekozen]) if (!bestaand.has(n)) gekozen.delete(n);
+  zichtbaar = images.map((i) => i.name);
   for (const img of images) {
     const card = document.createElement("div");
-    card.className = "thumb";
+    card.className = "thumb" + (gekozen.has(img.name) ? " gekozen" : "");
     const soort = soortVan(img.name);
     card.innerHTML = `
+      <label class="vink" title="Aanvinken (Shift: hele reeks)"><input type="checkbox" ${gekozen.has(img.name) ? "checked" : ""}></label>
       ${soort ? `<span class="soort ${soort}">${{ melding: "Melding", tegengehouden: "Tegengehouden", twijfel: "Twijfel" }[soort]}</span>` : ""}
       <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
       <div class="thumb-meta">
@@ -119,9 +128,56 @@ function renderGallery() {
           ${img.has_label ? (img.label_count + " kaders") : (img.has_auto ? "voorstel " + img.auto_count : "niet gelabeld")}
         </span>
       </div>`;
+    const vink = card.querySelector(".vink");
+    vink.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (ev.target.tagName !== "INPUT") return;
+      zetVinkje(img.name, ev.target.checked, ev.shiftKey);
+    });
     card.addEventListener("click", () => openEditor(img.name));
     g.appendChild(card);
   }
+  updateSelectie();
+}
+
+function zetVinkje(name, aan, reeks) {
+  let namen = [name];
+  // Shift ingedrukt: alles tussen het vorige vinkje en dit vinkje.
+  if (reeks && laatsteVinkje && zichtbaar.includes(laatsteVinkje)) {
+    const a = zichtbaar.indexOf(laatsteVinkje);
+    const b = zichtbaar.indexOf(name);
+    namen = zichtbaar.slice(Math.min(a, b), Math.max(a, b) + 1);
+  }
+  for (const n of namen) (aan ? gekozen.add(n) : gekozen.delete(n));
+  laatsteVinkje = name;
+  renderGallery();
+}
+
+function updateSelectie() {
+  const n = gekozen.size;
+  $("selectieTekst").textContent = n ? `${n} aangevinkt` : "";
+  $("verwijderGekozen").disabled = n === 0;
+  $("verwijderGekozen").textContent = n ? `Verwijder ${n} foto's` : "Verwijder aangevinkte";
+  $("geenSelectie").disabled = n === 0;
+}
+
+async function verwijderGekozen() {
+  const namen = [...gekozen];
+  if (!namen.length) return;
+  if (!confirm(`${namen.length} foto's en hun labels verwijderen? Dit kan niet ongedaan gemaakt worden.`)) return;
+  let ok = 0;
+  const knop = $("verwijderGekozen");
+  knop.disabled = true;
+  for (const n of namen) {
+    try {
+      await api("/trainer/api/delete/" + encodeURIComponent(n), { method: "POST", body: "{}" });
+      gekozen.delete(n);
+      ok += 1;
+      knop.textContent = `Bezig… ${ok}/${namen.length}`;
+    } catch (_) { /* volgende */ }
+  }
+  await loadState(false);
+  setMessage(ok === namen.length ? `${ok} foto's verwijderd.` : `${ok} van ${namen.length} foto's verwijderd.`, ok === namen.length);
 }
 
 async function saveSettings() {
@@ -486,6 +542,15 @@ document.addEventListener("DOMContentLoaded", () => {
       renderGallery();
     });
   });
+  $("alleZichtbaar").addEventListener("click", () => {
+    zichtbaar.forEach((n) => gekozen.add(n));
+    renderGallery();
+  });
+  $("geenSelectie").addEventListener("click", () => {
+    gekozen.clear();
+    renderGallery();
+  });
+  $("verwijderGekozen").addEventListener("click", verwijderGekozen);
   setupCanvasEvents();
   loadState();
   refreshTimer = setInterval(() => {
