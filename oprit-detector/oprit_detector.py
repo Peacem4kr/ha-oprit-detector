@@ -58,6 +58,7 @@ with open(LABELS_PATH, encoding="utf-8") as _f:
     LABELS = [line.strip() for line in _f if line.strip()]
 assert LABELS, "labels.txt is leeg"
 VEHICLE_LABELS = {"car", "van", "truck", "bus", "motor", "motorcycle"}
+PERSON_LABELS = {"people", "pedestrian"}
 
 # ---------- trainer-opslag ----------
 TRAIN_DIR = Path(
@@ -305,7 +306,7 @@ def _overlap_kleinste(a, b) -> float:
 
 
 def _prelabel_boxes(data: bytes) -> list[list[float]]:
-    """Voorstel-kaders van het huidige model (alleen voertuigen).
+    """Voorstel-kaders van het huidige model (voertuigen en personen).
 
     Alleen kaders vanaf PRELABEL_MIN_SCORE, en van kaders die grotendeels
     over elkaar liggen blijft enkel het zekerste (zelfde regel als de integratie).
@@ -317,11 +318,17 @@ def _prelabel_boxes(data: bytes) -> list[list[float]]:
     w = float(result.get("width") or 1)
     h = float(result.get("height") or 1)
     out: list[list[float]] = []
-    kept: list[list[float]] = []
+    kept: dict[str, list[list[float]]] = {"voertuig": [], "persoon": []}
     dets = sorted(result.get("detections") or [], key=lambda d: -float(d.get("score", 0)))
     for det in dets:
         label = str(det.get("label", ""))
-        if label not in VEHICLE_LABELS or label not in LABELS:
+        if label not in LABELS:
+            continue
+        if label in VEHICLE_LABELS:
+            groep = "voertuig"
+        elif label in PERSON_LABELS:
+            groep = "persoon"
+        else:
             continue
         try:
             x1, y1, x2, y2 = [float(v) for v in det["box"]]
@@ -332,9 +339,10 @@ def _prelabel_boxes(data: bytes) -> list[list[float]]:
         bw, bh = x2 - x1, y2 - y1
         if bw < 4 or bh < 4:
             continue
-        if any(_overlap_kleinste([x1, y1, x2, y2], k) >= PRELABEL_OVERLAP_DUBBEL for k in kept):
+        # Dubbele kaders alleen binnen dezelfde groep: een persoon naast een auto blijft.
+        if any(_overlap_kleinste([x1, y1, x2, y2], k) >= PRELABEL_OVERLAP_DUBBEL for k in kept[groep]):
             continue
-        kept.append([x1, y1, x2, y2])
+        kept[groep].append([x1, y1, x2, y2])
         out.append([LABELS.index(label), (x1 + x2) / 2 / w, (y1 + y2) / 2 / h, bw / w, bh / h])
     return out
 
@@ -456,6 +464,11 @@ def _list_images() -> list[dict]:
                 "label_count": len(boxes),
                 "has_auto": auto_file.exists() and len(auto_boxes) > 0,
                 "auto_count": len(auto_boxes),
+                # Kaders voor de thumbnail: het label, anders het voorstel.
+                "boxes": [
+                    [int(b[0])] + [round(float(v), 4) for v in b[1:5]]
+                    for b in (boxes if label_file.exists() else auto_boxes)
+                ],
             }
         )
     return items

@@ -121,7 +121,10 @@ function renderGallery() {
     card.innerHTML = `
       <label class="vink" title="Aanvinken (Shift: hele reeks)"><input type="checkbox" ${gekozen.has(img.name) ? "checked" : ""}></label>
       ${soort ? `<span class="soort ${soort}">${{ melding: "Melding", tegengehouden: "Tegengehouden", twijfel: "Twijfel" }[soort]}</span>` : ""}
-      <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
+      <div class="thumb-img">
+        <img loading="lazy" src="${img.url}" alt="${escapeHtml(img.name)}">
+        ${kaderSvg(img)}
+      </div>
       <div class="thumb-meta">
         <span>${formatDate(img.mtime)}</span>
         <span class="badge ${img.has_label ? "labeled" : (img.has_auto ? "auto" : "none")}">
@@ -138,6 +141,22 @@ function renderGallery() {
     g.appendChild(card);
   }
   updateSelectie();
+}
+
+// Kaders op de thumbnail: doorlopend = opgeslagen label, stippellijn = voorstel.
+function kaderSvg(img) {
+  const boxes = img.boxes || [];
+  if (!boxes.length) return "";
+  const voorstel = !img.has_label;
+  const rects = boxes.map((b) => {
+    const [cls, cx, cy, w, h] = b.map(Number);
+    const naam = state.classes[cls] || String(cls);
+    const kleur = naam === "car" ? "#3ddc84" : (["people", "pedestrian"].includes(naam) ? "#4aa3ff" : "#ff8a3d");
+    return `<rect x="${(cx - w / 2) * 100}" y="${(cy - h / 2) * 100}" width="${w * 100}" height="${h * 100}"
+      fill="none" stroke="${kleur}" stroke-width="2" vector-effect="non-scaling-stroke"
+      ${voorstel ? 'stroke-dasharray="5 3"' : ""}/>`;
+  }).join("");
+  return `<svg class="kaders" viewBox="0 0 100 100" preserveAspectRatio="none">${rects}</svg>`;
 }
 
 function zetVinkje(name, aan, reeks) {
@@ -159,6 +178,41 @@ function updateSelectie() {
   $("verwijderGekozen").disabled = n === 0;
   $("verwijderGekozen").textContent = n ? `Verwijder ${n} foto's` : "Verwijder aangevinkte";
   $("geenSelectie").disabled = n === 0;
+  const teKeuren = [...gekozen].filter((x) => {
+    const img = (state.images || []).find((i) => i.name === x);
+    return img && !img.has_label;
+  }).length;
+  $("keurGekozen").disabled = teKeuren === 0;
+  $("keurGekozen").textContent = teKeuren ? `Keur ${teKeuren} voorstellen goed` : "Keur voorstellen goed";
+}
+
+// Sla de voorstelkaders van de aangevinkte, nog niet gelabelde foto's op als label.
+async function keurGekozenGoed() {
+  const imgs = [...gekozen]
+    .map((n) => (state.images || []).find((i) => i.name === n))
+    .filter((i) => i && !i.has_label);
+  if (!imgs.length) return;
+  const leeg = imgs.filter((i) => !(i.boxes || []).length).length;
+  const vraag = `${imgs.length} foto's opslaan met de kaders die je nu ziet?` +
+    (leeg ? `\n${leeg} daarvan hebben geen kaders: die worden opgeslagen als "geen voertuig".` : "");
+  if (!confirm(vraag)) return;
+  const knop = $("keurGekozen");
+  knop.disabled = true;
+  let ok = 0;
+  for (const img of imgs) {
+    try {
+      await api("/trainer/api/labels/" + encodeURIComponent(img.name), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ boxes: img.boxes || [] }),
+      });
+      gekozen.delete(img.name);
+      ok += 1;
+      knop.textContent = `Bezig… ${ok}/${imgs.length}`;
+    } catch (_) { /* volgende */ }
+  }
+  await loadState(false);
+  setMessage(ok === imgs.length ? `${ok} foto's goedgekeurd.` : `${ok} van ${imgs.length} foto's goedgekeurd.`, ok === imgs.length);
 }
 
 async function verwijderGekozen() {
@@ -551,6 +605,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderGallery();
   });
   $("verwijderGekozen").addEventListener("click", verwijderGekozen);
+  $("keurGekozen").addEventListener("click", keurGekozenGoed);
   setupCanvasEvents();
   loadState();
   refreshTimer = setInterval(() => {
