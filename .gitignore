@@ -5,6 +5,7 @@ __pycache__/
 training/.venv/
 training/data/
 training/runs/
+training/modellen/
 training/*.pt
 training/*.onnx
 training/*.log
